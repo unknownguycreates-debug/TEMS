@@ -24,7 +24,7 @@ export default function Members() {
   )
   return (
     <div className="grid grid-cols-1 gap-6">
-      <PageHeader title="Member profiles" description={`${plural(db.students.length, 'member student')} of the IEEE student branch.`} actions={user.can('approve') && <Button onClick={() => openStudentForm()}><Plus />Add member</Button>} />
+      <PageHeader title="Member profiles" description={`${plural(db.students.length, 'member student')} of the IEEE student branch.`} actions={user.manages && <Button onClick={() => openStudentForm()}><Plus />Add member</Button>} />
       <div className="flex flex-wrap gap-2">
         <div className="relative w-full sm:w-72">
           <Search className="text-muted-foreground absolute top-2.5 left-2.5 size-4" aria-hidden />

@@ -4,7 +4,6 @@ import { createSeed } from '@/data/seed'
 import { FACULTY_LABEL, STUDENT_LABEL } from '@/lib/constants'
 import { today } from '@/lib/dates'
 import { uid } from '@/lib/format'
-import { permissionsFor, type Permission } from '@/lib/permissions'
 import type { Collection, Database, Notification, Session, Student } from '@/types'
 
 const DB_KEY = 'sb-portal-db-v2'
@@ -94,10 +93,11 @@ export interface CurrentUser {
   photo: string
   subtitle: string
   student: Student | undefined
-  can: (p: Permission) => boolean
+  /** Only the Faculty Advisor manages records. Every member student has the same access, whatever position they hold. */
+  manages: boolean
 }
 
-/** The signed-in demo user, with permissions worked out from the positions they hold. */
+/** The signed-in demo user. */
 export function useCurrentUser(): CurrentUser {
   const { students, staff, positions } = useDB()
   const current = useSession()
@@ -105,7 +105,6 @@ export function useCurrentUser(): CurrentUser {
     const stakeholder = current?.stakeholder ?? 'student'
     const student = stakeholder === 'student' ? students.find((s) => s.id === current?.studentId) : undefined
     const person = student ?? staff[0]
-    const permissions = permissionsFor(current, positions)
     const held = positions.filter((p) => p.holderId === student?.id).map((p) => p.name)
     return {
       stakeholder,
@@ -114,7 +113,7 @@ export function useCurrentUser(): CurrentUser {
       photo: person.photo,
       subtitle: stakeholder === 'faculty' ? FACULTY_LABEL : held.join(', ') || STUDENT_LABEL,
       student,
-      can: (p) => permissions.has(p),
+      manages: stakeholder === 'faculty',
     }
   }, [current, students, staff, positions])
 }
@@ -143,7 +142,7 @@ export function useNotifications() {
 export function useUpcomingReminders() {
   const { reminders } = useDB()
   const user = useCurrentUser()
-  return reminders.filter((r) => r.date > today() && (user.can('reminders') || isFor(r.audience, user))).sort((a, b) => a.date.localeCompare(b.date))
+  return reminders.filter((r) => r.date > today() && (user.manages || isFor(r.audience, user))).sort((a, b) => a.date.localeCompare(b.date))
 }
 
 /** Look up a student by id with a safe fallback name. */

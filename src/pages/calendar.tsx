@@ -29,7 +29,7 @@ export default function Calendar() {
   const { view = 'month' } = useParams()
   const db = useDB()
   const { label, inYear } = useAcademicYear()
-  const manage = useCurrentUser().can('calendar')
+  const manage = useCurrentUser().manages
   return (
     <div className="grid grid-cols-1 gap-6">
       <PageHeader title="Academic calendar" description="Semester dates, examinations, branch activities and funding deadlines together." actions={manage && <Button onClick={() => openAcademicForm()}><Plus />Add date</Button>} />

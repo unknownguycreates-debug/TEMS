@@ -4,25 +4,25 @@ import { PageHeader, Panel, PanelLink, RowList, StatStrip } from '@/components/c
 import { StatusBadge } from '@/components/common/status-badge'
 import { Button } from '@/components/ui/button'
 import { fmtShort, fmtTime, isUpcoming, relativeDay, useAcademicYear } from '@/lib/dates'
-import { positionsOf, recordOf } from '@/lib/metrics'
+import { recordOf } from '@/lib/metrics'
 import { openAchievementForm } from '@/lib/record-forms'
 import { comingUp } from '@/lib/upcoming'
 import { useDB, useNotifications, useUpcomingReminders } from '@/store/store'
 import type { Student } from '@/types'
 
+/** One dashboard for every member student, office bearers included. */
 export default function StudentDashboard({ me }: { me: Student }) {
   const db = useDB()
   const { inYear } = useAcademicYear()
   const { items, isRead } = useNotifications()
   const reminders = useUpcomingReminders()
   const record = recordOf(me.id, db, inYear)
-  const positions = positionsOf(me.id, db)
   const open = db.activities.filter((a) => a.status === 'Approved' && isUpcoming(a.date)).sort((a, b) => a.date.localeCompare(b.date))
   const achievements = db.achievements.filter((a) => a.studentId === me.id).sort((a, b) => b.date.localeCompare(a.date))
   const unread = items.filter((n) => !isRead(n))
   return (
     <div className="grid grid-cols-1 gap-6">
-      <PageHeader title={`Hello, ${me.name.split(' ')[0]}`} description={positions.length ? `You are ${positions.map((p) => p.name).join(' and ')} of the student branch.` : 'Your activities, achievements and reminders in one place.'} actions={<Button onClick={() => openAchievementForm(me.id)}><Award />Add achievement</Button>} />
+      <PageHeader title={`Hello, ${me.name.split(' ')[0]}`} description="Your activities, achievements and reminders in one place." actions={<Button onClick={() => openAchievementForm(me.id)}><Award />Add achievement</Button>} />
       {!me.photo && (
         <div className="bg-secondary flex flex-wrap items-center justify-between gap-3 rounded-lg px-5 py-3.5">
           <p><strong>Your profile has no photo yet.</strong> Add a formal portrait so members can recognise you.</p>

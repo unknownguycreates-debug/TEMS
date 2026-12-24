@@ -1,4 +1,4 @@
-import type { AcademicKind, AchievementType, FundingStatus, Tool } from '@/types'
+import type { AcademicKind, AchievementType, FundingStatus } from '@/types'
 
 export const PORTAL_NAME = 'IEEE Student Branch Management Portal'
 export const PORTAL_TAGLINE = 'Plan. Execute. Track. Grow.'
@@ -11,9 +11,3 @@ export const ACHIEVEMENT_TYPES: AchievementType[] = ['Award', 'Competition', 'Re
 export const ACADEMIC_KINDS: AcademicKind[] = ['Semester', 'Exam', 'Submission', 'Meeting', 'Holiday']
 export const FUNDING_TYPES = ['IEEE Grant', 'Sponsorship', 'Institute Funding']
 export const FUNDING_STATUSES: FundingStatus[] = ['Open', 'Applied', 'Approved', 'Rejected', 'Closed']
-export const TOOLS: { value: Tool; label: string }[] = [
-  { value: 'activities', label: 'Activities and attendance' },
-  { value: 'calendar', label: 'Academic calendar' },
-  { value: 'reminders', label: 'Reminders to members' },
-  { value: 'funding', label: 'Funding and budgets' },
-]

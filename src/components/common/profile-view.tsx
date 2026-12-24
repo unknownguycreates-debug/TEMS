@@ -40,7 +40,7 @@ export function ProfileView({ student: s }: { student: Student }) {
   const db = useDB()
   const user = useCurrentUser()
   const own = user.id === s.id
-  const staff = user.can('approve')
+  const staff = user.manages
   const positions = positionsOf(s.id, db)
   const conducted = byDate(conductedBy(s.id, db))
   const attended = byDate(attendedBy(s.id, db))

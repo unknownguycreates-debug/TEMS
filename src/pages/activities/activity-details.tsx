@@ -38,7 +38,7 @@ export default function ActivityDetails() {
   const user = useCurrentUser()
   const navigate = useNavigate()
   if (!a) return <NotFound what="activity" />
-  const manage = user.can('activities')
+  const manage = user.manages
   const mine = a.participants.find((p) => p.studentId === user.id)
   const canJoin = user.student && a.status === 'Approved' && isUpcoming(a.date)
   const register = () => {
@@ -51,7 +51,7 @@ export default function ActivityDetails() {
       title: 'Cancel your registration?', body: 'Your seat goes to another member.', confirmLabel: 'Cancel registration', destructive: true,
       onConfirm: () => (patch(a.id, (x) => ({ participants: x.participants.filter((p) => p.studentId !== user.id) })), toast.success('Registration cancelled')),
     })
-  const canRemind = user.can('reminders') && a.status !== 'Completed'
+  const canRemind = user.manages && a.status !== 'Completed'
   return (
     <div className="grid grid-cols-1 gap-6">
       <PageHeader
@@ -61,7 +61,7 @@ export default function ActivityDetails() {
         actions={
           <>
             {canJoin && (mine ? <Button variant="outline" onClick={cancel}>Cancel registration</Button> : <Button onClick={register}>Register</Button>)}
-            {user.can('approve') && a.status === 'Proposed' && <Button onClick={() => approve(a)}>Approve activity</Button>}
+            {user.manages && a.status === 'Proposed' && <Button onClick={() => approve(a)}>Approve activity</Button>}
             {manage && a.status === 'Approved' && !isUpcomingAfterToday(a.date) && <Button onClick={() => complete(a)}>Mark as conducted</Button>}
             {canRemind && <Button variant="outline" onClick={() => openReminderForm(user.name, undefined, { title: a.title, body: `${fmtDate(a.date)}, ${fmtTime(a.time)}. ${a.venue || 'Venue to be announced'}.` })}>Set reminder</Button>}
             {manage && <><Button variant="outline" size="icon" aria-label="Edit activity" onClick={() => openActivityForm({ activity: a })}><Pencil /></Button><Button variant="outline" size="icon" aria-label="Delete activity" onClick={() => removeRecord('activities', a.id, a.title, () => navigate('/activities'))}><Trash2 /></Button></>}
@@ -79,7 +79,7 @@ export default function ActivityDetails() {
             </Panel>
           )}
           <Participants a={a} user={user} />
-          {(user.can('funding') || user.can('approve')) && <Budget a={a} />}
+          {manage && <Budget a={a} />}
         </div>
         <Panel title="Conducted by">
           {a.conductedBy.length ? <ul className="grid gap-3">{a.conductedBy.map((id) => <li key={id}><Member id={id} /></li>)}</ul> : <p className="text-muted-foreground">Nobody is assigned yet.</p>}
@@ -96,7 +96,7 @@ const isUpcomingAfterToday = (iso: string) => isUpcoming(iso) && iso !== new Dat
 function Participants({ a, user }: { a: Activity; user: CurrentUser }) {
   const { name } = useStudentLookup()
   if (a.status === 'Proposed') return null
-  const manage = user.can('activities')
+  const manage = user.manages
   const set = (id: string, attendance: 'Present' | 'Absent') => patch(a.id, (x) => ({ participants: x.participants.map((p) => (p.studentId === id ? { ...p, attendance } : p)) }))
   const taken = new Set(a.participants.map((p) => p.studentId))
   const add = () =>

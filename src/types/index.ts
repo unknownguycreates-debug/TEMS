@@ -35,14 +35,10 @@ export interface Staff extends Person {
   department: string
 }
 
-/** What the holder of a position can manage, on top of what every member sees. */
-export type Tool = 'activities' | 'calendar' | 'reminders' | 'funding'
-
 export interface Position extends Entity {
   name: string
   summary: string
   duties: string[]
-  tools: Tool[]
   /** Student id, or empty when vacant. */
   holderId: string
   since: ISODate | ''

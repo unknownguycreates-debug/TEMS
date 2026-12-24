@@ -15,7 +15,7 @@ export default function Reminders() {
   const { name } = useStudentLookup()
   const { items, unread, isRead, markRead, markAll } = useNotifications()
   const upcoming = useUpcomingReminders()
-  const manage = user.can('reminders')
+  const manage = user.manages
   const audience = (a: string) => ({ all: 'Everyone', student: 'All member students', faculty: 'Faculty Advisor' })[a] ?? name(a)
   return (
     <div className="grid grid-cols-1 gap-6">

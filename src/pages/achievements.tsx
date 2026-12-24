@@ -21,7 +21,7 @@ export default function Achievements() {
   const { name } = useStudentLookup()
   const { inYear, label } = useAcademicYear()
   const me = user.student
-  const staff = user.can('approve')
+  const staff = user.manages
   const [view, setView] = useState(me ? 'mine' : 'all')
   const waitingFirst = (a: { status: string }) => Number(staff && a.status === 'Pending')
   const rows = achievements

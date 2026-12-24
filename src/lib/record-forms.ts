@@ -1,6 +1,6 @@
 import { toast } from 'sonner'
 import { openForm } from '@/components/common/dialogs'
-import { ACADEMIC_KINDS, ACHIEVEMENT_TYPES, ACTIVITY_CATEGORIES, DEPARTMENTS, FUNDING_TYPES, TOOLS } from '@/lib/constants'
+import { ACADEMIC_KINDS, ACHIEVEMENT_TYPES, ACTIVITY_CATEGORIES, DEPARTMENTS, FUNDING_TYPES } from '@/lib/constants'
 import { fmtDate, fromToday, today } from '@/lib/dates'
 import { uid } from '@/lib/format'
 import { store } from '@/store/store'
@@ -53,10 +53,9 @@ export function openPositionForm(p?: Position) {
       { name: 'name', label: 'Position' },
       { name: 'summary', label: 'Role in one line' },
       { name: 'duties', label: 'Responsibilities', type: 'textarea', hint: 'One on each line' },
-      { name: 'tools', label: 'Can manage', type: 'checks', options: TOOLS, optional: true },
     ],
     onSubmit: (v) => {
-      const row = { name: v.name, summary: v.summary, tools: v.tools, duties: (v.duties as string).split('\n').map((d) => d.trim()).filter(Boolean) }
+      const row = { name: v.name, summary: v.summary, duties: (v.duties as string).split('\n').map((d) => d.trim()).filter(Boolean) }
       if (p) store.update('positions', p.id, row)
       else store.add('positions', { ...row, holderId: '', since: '' })
       toast.success(p ? 'Position saved' : 'Position added')
@@ -99,7 +98,7 @@ export function openAchievementForm(studentId: string, a?: Achievement) {
   })
 }
 
-/** Activities added by the Faculty Advisor are approved at once. Others wait for approval. */
+/** Activities added by the Faculty Advisor are approved at once. Those proposed by members wait for approval. */
 export function openActivityForm({ activity, approved, date, onDone }: { activity?: Activity; approved?: boolean; date?: string; onDone?: (id: string) => void }) {
   openForm({
     title: activity ? 'Edit activity' : approved ? 'Add activity' : 'Propose activity',

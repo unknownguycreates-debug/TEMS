@@ -20,6 +20,6 @@ const SHARED = [
   item('/funding', 'Funding', Banknote),
 ]
 
-/** Both stakeholders see the same areas. What they can change depends on their permissions. */
+/** Both stakeholders see the same areas. Only the Faculty Advisor can manage records. */
 export const navigationFor = (user: CurrentUser) => (user.student ? [DASHBOARD, PROFILE, ...SHARED] : [DASHBOARD, ...SHARED])
 export const allNavItems = (user: CurrentUser) => (user.student ? navigationFor(user) : [...navigationFor(user), PROFILE])

@@ -16,7 +16,7 @@ import { useCurrentUser, useDB } from '@/store/store'
 
 export default function FundingPage({ view = 'funding' }: { view?: 'funding' | 'budgets' }) {
   const db = useDB()
-  const manage = useCurrentUser().can('funding')
+  const manage = useCurrentUser().manages
   const navigate = useNavigate()
   const { inYear } = useAcademicYear()
   const y = yearSummary(db, inYear)

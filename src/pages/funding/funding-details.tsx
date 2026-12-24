@@ -27,8 +27,8 @@ export default function FundingDetails() {
   const f = useDB().funding.find((x) => x.id === id)
   const user = useCurrentUser()
   if (!f) return <NotFound what="funding record" />
-  const manage = user.can('funding')
-  const decide = user.can('approve') && f.status === 'Applied'
+  const manage = user.manages
+  const decide = user.manages && f.status === 'Applied'
   const funded = f.status === 'Approved' || f.status === 'Closed'
   return (
     <div className="grid grid-cols-1 gap-6">
