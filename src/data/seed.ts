@@ -9,7 +9,7 @@ import type { AcademicDate, AcademicKind, Achievement, AchievementType, Activity
 const d = fromToday
 const file = (name: string, kb: number): FileRef => ({ name, size: kb * 1024 })
 
-export const DEMO_STUDENT_IDS = ['s1', 's2', 's3', 's4', 's5', 's6']
+export const DEMO_STUDENT_ID = 's6'
 
 const NAMES = [
   'Aarav Sharma', 'Ananya Iyer', 'Rohan Verma', 'Priya Patel', 'Kabir Singh', 'Ishita Joshi', 'Aditya Malviya', 'Sneha Choudhary', 'Harsh Vardhan Rathore', 'Nandini Tiwari',

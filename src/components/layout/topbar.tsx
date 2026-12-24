@@ -4,14 +4,15 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PersonAvatar } from '@/components/common/blocks'
 import { confirmAction } from '@/components/common/dialogs'
-import { setSwitcherOpen } from '@/components/layout/demo-switcher'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { DEMO_STUDENT_ID } from '@/data/seed'
+import { FACULTY_LABEL, STUDENT_LABEL } from '@/lib/constants'
 import { ayLabel, currentAY, setAcademicYear, useAcademicYear } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { signOut, store, useCurrentUser, useDB, useNotifications } from '@/store/store'
+import { signIn, signOut, store, useCurrentUser, useDB, useNotifications } from '@/store/store'
 
 const TITLES: Record<string, string> = {
   dashboard: 'Dashboard', profile: 'My Profile', members: 'Member Profiles', positions: 'Positions', achievements: 'Achievements',
@@ -76,6 +77,11 @@ export function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () 
   const user = useCurrentUser()
   const navigate = useNavigate()
   const { ay } = useAcademicYear()
+  const other = user.student ? FACULTY_LABEL : STUDENT_LABEL
+  const switchLogin = () => {
+    signIn(user.student ? { stakeholder: 'faculty', studentId: '' } : { stakeholder: 'student', studentId: DEMO_STUDENT_ID })
+    navigate('/dashboard')
+  }
   const reset = () =>
     confirmAction({ title: 'Reset demo data?', body: 'Every change you made in this browser is replaced with the original sample data.', confirmLabel: 'Reset data', destructive: true, onConfirm: () => (store.reset(), toast.success('Demo data reset')) })
   return (
@@ -99,7 +105,7 @@ export function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () 
           <DropdownMenuLabel><span className="block">{user.name}</span><span className="text-muted-foreground block text-xs font-normal">{user.subtitle}</span></DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => navigate('/profile')}><UserRound />My profile</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setSwitcherOpen(true)}><UsersRound />Switch demo user</DropdownMenuItem>
+          <DropdownMenuItem onSelect={switchLogin}><UsersRound />Switch to {other}</DropdownMenuItem>
           <DropdownMenuItem onSelect={reset}><RotateCcw />Reset demo data</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => (signOut(), navigate('/login'))}><LogOut />Sign out</DropdownMenuItem>

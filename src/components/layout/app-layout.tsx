@@ -2,7 +2,6 @@ import { Suspense, useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { PartnerLogos } from '@/components/layout/brand'
 import { CommandSearch } from '@/components/layout/command-search'
-import { DemoSwitcher } from '@/components/layout/demo-switcher'
 import { SidebarContent } from '@/components/layout/sidebar'
 import { Topbar } from '@/components/layout/topbar'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
@@ -63,7 +62,6 @@ export function AppLayout() {
         </footer>
       </div>
       <CommandSearch open={search} onOpenChange={setSearch} />
-      <DemoSwitcher />
     </div>
   )
 }

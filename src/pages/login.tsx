@@ -1,14 +1,12 @@
 import { ArrowRight } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Person } from '@/components/common/blocks'
 import { Logo, PartnerLogos } from '@/components/layout/brand'
 import { Button } from '@/components/ui/button'
-import { DEMO_STUDENT_IDS } from '@/data/seed'
+import { DEMO_STUDENT_ID } from '@/data/seed'
 import { FACULTY_LABEL, PORTAL_NAME, STUDENT_LABEL } from '@/lib/constants'
-import { positionsOf } from '@/lib/metrics'
 import { cn } from '@/lib/utils'
-import { signIn, useDB } from '@/store/store'
+import { signIn } from '@/store/store'
 import type { Stakeholder } from '@/types'
 
 const PILLARS = [
@@ -23,12 +21,10 @@ const STAKEHOLDERS: { id: Stakeholder; title: string; detail: string }[] = [
 ]
 
 export default function Login() {
-  const db = useDB()
   const navigate = useNavigate()
   const [who, setWho] = useState<Stakeholder>('faculty')
-  const [studentId, setStudentId] = useState('s6')
   const enter = () => {
-    signIn({ stakeholder: who, studentId: who === 'student' ? studentId : '' })
+    signIn({ stakeholder: who, studentId: who === 'student' ? DEMO_STUDENT_ID : '' })
     navigate('/dashboard')
   }
   const row = (active: boolean) => cn('has-focus-visible:ring-ring flex cursor-pointer items-center gap-3 rounded-md border px-4 py-3 transition-colors has-focus-visible:ring-2', active ? 'border-primary bg-secondary' : 'bg-card hover:bg-muted')
@@ -61,19 +57,6 @@ export default function Login() {
               </label>
             ))}
           </fieldset>
-          {who === 'student' && (
-            <fieldset className="mt-5">
-              <legend className="font-semibold">Sign in as</legend>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                {db.students.filter((s) => DEMO_STUDENT_IDS.includes(s.id)).map((s) => (
-                  <label key={s.id} className={cn(row(studentId === s.id), 'px-3 py-2')}>
-                    <input type="radio" name="student" className="sr-only" checked={studentId === s.id} onChange={() => setStudentId(s.id)} />
-                    <Person name={s.name} photo={s.photo} detail={positionsOf(s.id, db).map((p) => p.name).join(', ') || 'No position'} />
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          )}
           <Button size="lg" className="mt-6 w-full" onClick={enter}>Enter portal<ArrowRight /></Button>
         </div>
         <footer>

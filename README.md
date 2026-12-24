@@ -20,7 +20,7 @@ There are two logins on the sign-in page:
 - **Faculty Advisor** manages every record: activities and attendance, achievements, positions, the calendar, reminders, funding and reports.
 - **Member Student** has a profile, activities, achievements and reminders. Every member sees the same dashboard and menu. A position such as Chairperson or Treasurer shows on the profile and unlocks nothing extra.
 
-Use the account menu to switch user or reset the demo data.
+Member Student opens one sample profile. Use the account menu to switch between the two logins or reset the demo data.
 
 ## What it covers
 
@@ -33,7 +33,7 @@ src/
   assets/logos/     The four supplied logos
   components/ui/    shadcn/ui building blocks
   components/common/  Tables, dialogs, calendar, status badges, uploads
-  components/layout/  Sidebar, top bar, search, demo user switcher
+  components/layout/  Sidebar, top bar, search
   components/charts/  Recharts wrappers
   data/seed.ts      Sample data, dated relative to today
   lib/              Dates, metrics, reports, CSV and PDF export
