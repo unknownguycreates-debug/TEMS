@@ -21,7 +21,7 @@ function daysOf({ date, end }: AcademicDate) {
 /** College dates, branch activities and funding deadlines on one calendar. */
 export const calendarItems = (db: Database): CalendarItem[] => [
   ...db.academic.flatMap((d) => daysOf(d).map((date) => ({ id: `${d.id}-${date}`, date, title: d.title, kind: 'academic' as const, to: '/calendar/dates' }))),
-  ...db.activities.map((a) => ({ id: a.id, date: a.date, time: a.time, title: a.title, kind: 'activity' as const, to: `/activities/${a.id}` })),
+  ...db.activities.filter((a) => a.status !== 'Returned').map((a) => ({ id: a.id, date: a.date, time: a.time, title: a.title, kind: 'activity' as const, to: `/activities/${a.id}` })),
   ...db.funding.filter((f) => f.status === 'Open' || f.status === 'Applied').map((f) => ({ id: f.id, date: f.deadline, title: `Closes: ${f.title}`, kind: 'funding' as const, to: `/funding/${f.id}` })),
 ]
 

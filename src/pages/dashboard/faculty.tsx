@@ -35,7 +35,7 @@ export default function FacultyDashboard() {
       <PageHeader
         title="Branch overview"
         description={waiting.length ? `${plural(waiting.length, 'item')} waiting for your decision.` : 'Nothing is waiting for your decision.'}
-        actions={<><Button variant="outline" onClick={() => savePdf(reports[0])}><Download />Annual report</Button><Button onClick={() => openActivityForm({ approved: true, onDone: (id) => navigate(`/activities/${id}`) })}><Plus />Add activity</Button></>}
+        actions={<><Button variant="outline" onClick={() => savePdf(reports[0])}><Download />Annual report</Button><Button onClick={() => openActivityForm({ onDone: (id) => navigate(`/activities/${id}`) })}><Plus />Add activity</Button></>}
       />
       <StatStrip
         stats={[

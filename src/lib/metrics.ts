@@ -11,6 +11,8 @@ export const spent = (a: Activity) => sum(a.budget, (b) => b.actual)
 export const used = (f: Funding) => sum(f.spending, (s) => s.amount)
 export const present = (a: Activity) => a.participants.filter((p) => p.attendance === 'Present').length
 
+/** Earlier terms of one member, across all positions. */
+export const pastPositionsOf = (id: string, db: Database) => db.positions.flatMap((p) => p.history.filter((h) => h.studentId === id).map((h) => ({ ...h, name: p.name })))
 export const positionsOf = (id: string, db: Database) => db.positions.filter((p) => p.holderId === id)
 export const conductedBy = (id: string, db: Database) => db.activities.filter((a) => a.status === 'Completed' && a.conductedBy.includes(id))
 export const attendedBy = (id: string, db: Database) => db.activities.filter((a) => a.participants.some((p) => p.studentId === id && p.attendance === 'Present'))
@@ -34,7 +36,7 @@ export const achievementsByType = (rows: Achievement[]) =>
   ACHIEVEMENT_TYPES.map((type) => ({ type, count: rows.filter((a) => a.type === type).length })).sort((a, b) => b.count - a.count)
 
 export function yearSummary(db: Database, inYear: InYear) {
-  const activities = db.activities.filter((a) => inYear(a.date)).sort((a, b) => a.date.localeCompare(b.date))
+  const activities = db.activities.filter((a) => a.status !== 'Returned' && inYear(a.date)).sort((a, b) => a.date.localeCompare(b.date))
   const achievements = db.achievements.filter((a) => inYear(a.date))
   const funding = db.funding.filter((f) => inYear(f.deadline))
   const conducted = activities.filter((a) => a.status === 'Completed')

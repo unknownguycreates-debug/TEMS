@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { fmtDate, relativeDay } from '@/lib/dates'
 import { openReminderForm } from '@/lib/record-forms'
 import { cn } from '@/lib/utils'
-import { useCurrentUser, useNotifications, useStudentLookup, useUpcomingReminders } from '@/store/store'
+import { useCurrentUser, useDB, useNotifications, useStudentLookup, useUpcomingReminders } from '@/store/store'
 
 export default function Reminders() {
   const user = useCurrentUser()
@@ -16,7 +16,8 @@ export default function Reminders() {
   const { items, unread, isRead, markRead, markAll } = useNotifications()
   const upcoming = useUpcomingReminders()
   const manage = user.manages
-  const audience = (a: string) => ({ all: 'Everyone', student: 'All member students', faculty: 'Faculty Advisor' })[a] ?? name(a)
+  const { activities } = useDB()
+  const audience = (a: string) => a.startsWith('activity:') ? `members registered for ${activities.find((x) => `activity:${x.id}` === a)?.title ?? 'a deleted activity'}` : ({ all: 'Everyone', student: 'All member students', faculty: 'Faculty Advisor' })[a] ?? name(a)
   return (
     <div className="grid grid-cols-1 gap-6">
       <PageHeader title="Reminders and notifications" description={unread ? `${unread} unread` : 'You are up to date.'} actions={<>{unread > 0 && <Button variant="outline" onClick={markAll}>Mark all as read</Button>}{manage && <Button onClick={() => openReminderForm(user.name)}><Plus />New reminder</Button>}</>} />
@@ -28,7 +29,7 @@ export default function Reminders() {
                 <li key={n.id} className="flex items-start gap-3 px-5 py-4">
                   <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', isRead(n) ? 'bg-transparent' : 'bg-primary')} aria-hidden />
                   <div className="min-w-0 flex-1"><p className={cn(isRead(n) ? 'font-medium' : 'font-semibold')}>{n.title}{!isRead(n) && <span className="sr-only"> (unread)</span>}</p><p className="text-muted-foreground">{n.body}</p><p className="text-muted-foreground mt-1 text-xs">{formatDistanceToNow(new Date(n.date), { addSuffix: true })}</p></div>
-                  {n.source === 'notifications' ? <Button size="sm" variant="outline" onClick={() => (markRead(n), navigate(n.link))}>Open</Button> : !isRead(n) && <Button size="sm" variant="outline" onClick={() => markRead(n)}>Mark read</Button>}
+                  {n.source !== 'reminders' ? <Button size="sm" variant="outline" onClick={() => (markRead(n), navigate(n.link))}>Open</Button> : !isRead(n) && <Button size="sm" variant="outline" onClick={() => markRead(n)}>Mark read</Button>}
                 </li>
               ))}
             </ul>
@@ -38,13 +39,13 @@ export default function Reminders() {
           {upcoming.length ? (
             <ul className="divide-y border-t">
               {upcoming.map((r) => (
-                <li key={r.id} className="flex items-start gap-3 px-5 py-4">
+                <li key={r.id + r.automatic} className="flex items-start gap-3 px-5 py-4">
                   <div className="min-w-0 flex-1">
                     <p className="font-medium">{r.title}</p>
                     <p className="text-muted-foreground">{r.body}</p>
-                    <p className="mt-1 text-[13px]"><span className="font-medium">{fmtDate(r.date)}</span><span className="text-muted-foreground">, {relativeDay(r.date).toLowerCase()}. {manage ? `To ${audience(r.audience)}` : `From ${r.by}`}</span></p>
+                    <p className="mt-1 text-[13px]"><span className="font-medium">{fmtDate(r.date)}</span><span className="text-muted-foreground">, {relativeDay(r.date).toLowerCase()}. {r.automatic ? 'Automatic' : manage ? `To ${audience(r.audience)}` : `From ${r.by}`}{r.automatic && manage && `, to everyone registered`}</span></p>
                   </div>
-                  {manage && <div className="flex shrink-0"><RecordActions name={r.title} onEdit={() => openReminderForm(user.name, r)} onDelete={() => removeRecord('reminders', r.id, r.title)} /></div>}
+                  {manage && !r.automatic && <div className="flex shrink-0"><RecordActions name={r.title} onEdit={() => openReminderForm(user.name, r)} onDelete={() => removeRecord('reminders', r.id, r.title)} /></div>}
                 </li>
               ))}
             </ul>

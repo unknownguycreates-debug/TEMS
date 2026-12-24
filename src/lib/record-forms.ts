@@ -57,19 +57,27 @@ export function openPositionForm(p?: Position) {
     onSubmit: (v) => {
       const row = { name: v.name, summary: v.summary, duties: (v.duties as string).split('\n').map((d) => d.trim()).filter(Boolean) }
       if (p) store.update('positions', p.id, row)
-      else store.add('positions', { ...row, holderId: '', since: '' })
+      else store.add('positions', { ...row, holderId: '', since: '', history: [] })
       toast.success(p ? 'Position saved' : 'Position added')
     },
   })
 }
 
+/** Changes who holds a position and keeps the outgoing holder in its history. Pass an empty id to leave it vacant. */
+export const setHolder = (id: string, holderId: string, since: string) =>
+  store.update('positions', id, (p) => ({
+    holderId,
+    since: holderId && since,
+    history: p.holderId && p.holderId !== holderId ? [{ studentId: p.holderId, since: p.since, until: since }, ...p.history] : p.history,
+  }))
+
 export const openAssignForm = (p: Position) =>
   openForm({
     title: `Assign ${p.name}`, submitLabel: 'Assign', values: { studentId: p.holderId, since: today() },
-    description: p.holderId ? `This replaces ${nameOf(p.holderId)}.` : undefined,
+    description: p.holderId ? `This replaces ${nameOf(p.holderId)}, who moves to the position history.` : undefined,
     fields: [{ name: 'studentId', label: 'Member', type: 'select', options: studentOptions() }, { name: 'since', label: 'From', type: 'date', half: true }],
     onSubmit: ({ studentId, since }) => {
-      store.update('positions', p.id, { holderId: studentId, since })
+      setHolder(p.id, studentId, since)
       store.notify({ title: `You are now ${p.name}`, body: p.summary, audience: studentId, link: '/positions' })
       toast.success(`${nameOf(studentId)} is now ${p.name}`)
     },
@@ -98,13 +106,16 @@ export function openAchievementForm(studentId: string, a?: Achievement) {
   })
 }
 
-/** Activities added by the Faculty Advisor are approved at once. Those proposed by members wait for approval. */
-export function openActivityForm({ activity, approved, date, onDone }: { activity?: Activity; approved?: boolean; date?: string; onDone?: (id: string) => void }) {
+/** Activities added by the Faculty Advisor are approved at once. Those proposed by a member wait for approval. */
+export function openActivityForm({ activity, proposedBy = '', onDone }: { activity?: Activity; proposedBy?: string; onDone?: (id: string) => void }) {
+  const approved = !proposedBy
+  const resubmit = activity?.status === 'Returned' && !approved
+  const askApproval = (a: Activity) => store.notify({ title: resubmit ? 'Proposal resubmitted' : 'Activity to approve', body: `${a.title}, from ${nameOf(proposedBy)}.`, audience: 'faculty', link: `/activities/${a.id}` })
   openForm({
     title: activity ? 'Edit activity' : approved ? 'Add activity' : 'Propose activity',
-    description: activity || approved ? undefined : 'The Faculty Advisor approves it before members can register.',
-    submitLabel: activity ? 'Save activity' : approved ? 'Add activity' : 'Send for approval',
-    values: activity ?? { date: date ?? fromToday(21), time: '10:00', seats: 60 },
+    description: resubmit ? `Asked for: ${activity.remark}` : activity || approved ? undefined : 'The Faculty Advisor approves it before members can register.',
+    submitLabel: resubmit ? 'Resubmit for approval' : activity ? 'Save activity' : approved ? 'Add activity' : 'Send for approval',
+    values: activity ?? { date: fromToday(21), time: '10:00', seats: 60, conductedBy: proposedBy ? [proposedBy] : [] },
     fields: [
       { name: 'title', label: 'Activity title' },
       { name: 'description', label: 'Description', type: 'textarea' },
@@ -117,13 +128,14 @@ export function openActivityForm({ activity, approved, date, onDone }: { activit
     ],
     onSubmit: (v) => {
       if (activity) {
-        store.update('activities', activity.id, v)
-        toast.success('Activity saved')
+        store.update('activities', activity.id, { ...v, ...(resubmit && { status: 'Proposed', remark: '' }), ...(v.date !== activity.date && { reminderReadBy: [] }) })
+        if (resubmit) askApproval({ ...activity, ...v })
+        toast.success(resubmit ? 'Sent for approval again' : 'Activity saved')
         return
       }
-      const created = store.add('activities', { ...(v as Omit<Activity, 'id'>), status: approved ? 'Approved' : 'Proposed', participants: [], budget: [], report: '', files: [] })
+      const created = store.add('activities', { ...(v as Omit<Activity, 'id'>), status: approved ? 'Approved' : 'Proposed', proposedBy, remark: '', participants: [], budget: [], report: '', files: [], feedback: [], reminderReadBy: [] })
       if (approved) store.notify({ title: 'New activity', body: `${created.title}, ${fmtDate(created.date)}. Registration is open.`, audience: 'student', link: `/activities/${created.id}` })
-      else store.notify({ title: 'Activity to approve', body: created.title, audience: 'faculty', link: `/activities/${created.id}` })
+      else askApproval(created)
       toast.success(approved ? 'Activity added' : 'Sent for approval')
       onDone?.(created.id)
     },
@@ -184,7 +196,7 @@ export function openReminderForm(by: string, r?: Reminder, values?: Partial<Remi
       { name: 'title', label: 'Remind about' },
       { name: 'body', label: 'Message', type: 'textarea' },
       { name: 'date', label: 'Remind on', type: 'date', half: true },
-      { name: 'audience', label: 'Who gets it', type: 'select', half: true, options: [{ value: 'student', label: 'All member students' }, { value: 'faculty', label: 'Faculty Advisor' }, { value: 'all', label: 'Everyone' }, ...studentOptions()] },
+      { name: 'audience', label: 'Who gets it', type: 'select', half: true, options: [{ value: 'student', label: 'All member students' }, { value: 'faculty', label: 'Faculty Advisor' }, { value: 'all', label: 'Everyone' }, ...store.get().activities.filter((a) => a.status === 'Approved').map((a) => ({ value: `activity:${a.id}`, label: `Registered for ${a.title}` })), ...studentOptions()] },
     ],
     onSubmit: (v) => {
       if (r) store.update('reminders', r.id, { ...v, readBy: [] })

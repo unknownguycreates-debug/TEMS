@@ -42,6 +42,8 @@ export interface Position extends Entity {
   /** Student id, or empty when vacant. */
   holderId: string
   since: ISODate | ''
+  /** Earlier holders, latest first. */
+  history: { studentId: string; since: ISODate; until: ISODate }[]
 }
 
 export type AchievementType = 'Award' | 'Competition' | 'Research Publication' | 'Certificate' | 'Volunteering'
@@ -58,7 +60,7 @@ export interface Achievement extends Entity {
   remark: string
 }
 
-export type ActivityStatus = 'Proposed' | 'Approved' | 'Completed'
+export type ActivityStatus = 'Proposed' | 'Returned' | 'Approved' | 'Completed'
 
 export interface BudgetLine {
   id: string
@@ -76,12 +78,20 @@ export interface Activity extends Entity {
   venue: string
   seats: number
   status: ActivityStatus
+  /** Student id, or empty when the Faculty Advisor added it. */
+  proposedBy: string
+  /** Why the proposal was sent back. */
+  remark: string
   /** Student ids of the members who conducted it. */
   conductedBy: string[]
   participants: { studentId: string; attendance: 'Pending' | 'Present' | 'Absent' }[]
   budget: BudgetLine[]
   report: string
   files: FileRef[]
+  /** Rating from 1 to 5, by members who were present. */
+  feedback: { studentId: string; rating: number; comment: string }[]
+  /** Who has read the automatic reminder for this activity. */
+  reminderReadBy: string[]
 }
 
 export type AcademicKind = 'Semester' | 'Exam' | 'Submission' | 'Meeting' | 'Holiday'
@@ -95,7 +105,7 @@ export interface AcademicDate extends Entity {
   end: ISODate | ''
 }
 
-/** "all", a stakeholder, or one student id. */
+/** "all", a stakeholder, one student id, or "activity:<id>" for the members registered for it. */
 export type Audience = string
 
 export interface Reminder extends Entity {

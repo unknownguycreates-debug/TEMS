@@ -41,9 +41,10 @@ const roster = (start: number, count: number, done: boolean): Activity['particip
   }))
 
 const activity = (a: Pick<Activity, 'id' | 'title' | 'category' | 'date' | 'description' | 'status'> & Partial<Activity>): Activity => ({
-  time: '10:00', venue: '', seats: 60, conductedBy: [], participants: [], budget: [], report: '', files: [], ...a,
+  time: '10:00', venue: '', seats: 60, conductedBy: [], participants: [], budget: [], report: '', files: [], proposedBy: '', remark: '', feedback: [], reminderReadBy: [], ...a,
 })
 const line = (id: string, head: string, planned: number, actual = 0) => ({ id, head, planned, actual })
+const rated = (studentId: string, rating: number, comment: string) => ({ studentId, rating, comment })
 const media = (slug: string) => [file(`${slug}-group-photo.jpg`, 2460), file(`${slug}-attendance.pdf`, 212)]
 
 const activities: Activity[] = [
@@ -61,12 +62,16 @@ const activities: Activity[] = [
   activity({
     id: 'e3', title: 'Workshop: Secure Web Applications', category: 'Workshop', date: d(27), venue: 'Cyber Security Lab', seats: 40, status: 'Proposed',
     description: 'A lab session on common web vulnerabilities, safe input handling and basic threat modelling.',
-    conductedBy: ['s5', 's8'], budget: [line('b1', 'Trainer honorarium', 10000), line('b2', 'Lab handouts', 1800)],
+    proposedBy: 's5', conductedBy: ['s5', 's8'], budget: [line('b1', 'Trainer honorarium', 10000), line('b2', 'Lab handouts', 1800)],
   }),
   activity({
     id: 'e4', title: 'Industrial Visit: Automation Plant, Pithampur', category: 'Industrial Visit', date: d(44), seats: 45, status: 'Proposed',
     description: 'A guided visit to a manufacturing plant to see production planning, robotics cells and quality control.',
-    conductedBy: ['s3', 's9'], budget: [line('b1', 'Bus hire', 18000)],
+    proposedBy: 's3', conductedBy: ['s3', 's9'], budget: [line('b1', 'Bus hire', 18000)],
+  }),
+  activity({
+    id: 'e12', title: 'Technical Poster Evening', category: 'Workshop', date: d(35), time: '15:00', seats: 30, status: 'Returned', proposedBy: 's6', remark: 'Add a venue, and say which software students need to bring.',
+    description: 'Students turn a project into a one-page poster and get comments from seniors.', conductedBy: ['s6'],
   }),
   activity({
     id: 'e5', title: 'Women in Engineering Roundtable', category: 'Expert Talk', date: d(62), time: '11:00', venue: 'Seminar Hall 1', status: 'Approved',
@@ -77,12 +82,14 @@ const activities: Activity[] = [
     description: 'Hands-on help with structure, citations and choosing a conference, using drafts students brought with them.',
     conductedBy: ['s3', 's12'], participants: roster(0, 19, true), budget: [line('b1', 'Refreshments', 3500, 3280), line('b2', 'Printed guides', 1500, 1650)],
     files: [file('paper-clinic-attendance.pdf', 188)],
+    feedback: [rated('s1', 5, 'The citation exercise was the most useful part.'), rated('s8', 4, 'Please share the slides afterwards.'), rated('s15', 4, '')],
   }),
   activity({
     id: 'e7', title: 'AI Product Bootcamp', category: 'Workshop', date: d(-37), venue: 'Innovation Centre', status: 'Completed',
     description: 'Two days on framing a problem, testing a model and presenting a product case to a panel.',
     conductedBy: ['s1', 's5'], participants: roster(3, 24, true), budget: [line('b1', 'Trainer honorarium', 12000, 12000), line('b2', 'Meals', 14000, 13150), line('b3', 'Prizes', 9000, 9000)],
     report: 'Eleven teams presented a product case. Three teams are continuing their projects with faculty mentors. Participants asked for a follow-up session on deployment.', files: media('ai-bootcamp'),
+    feedback: [rated('s4', 5, 'Good balance of theory and building.'), rated('s11', 3, 'The second day felt rushed.'), rated('s18', 5, 'I would like a follow-up on deployment.')],
   }),
   activity({
     id: 'e8', title: 'IEEE Day Open House', category: 'Awareness Drive', date: d(-80), venue: 'Main Atrium', seats: 200, status: 'Completed',
@@ -169,11 +176,11 @@ export function createSeed(): Database {
     staff: [{ id: 'faculty', name: 'Prof. Vivek Kulkarni', title: 'Faculty Advisor', department: 'CSIT', email: 'vivek.kulkarni@faculty.example.edu', phone: '+91 90000 10001', photo: '', about: 'Guides the student branch and approves its activities, records and funding.' }],
     students,
     positions: [
-      { id: 'l1', name: 'Chairperson', holderId: 's1', since: d(-160), summary: 'Leads the student branch and coordinates its work.', duties: ['Prepare the annual activity plan', 'Coordinate the committee and review progress', 'Represent the branch in department meetings'] },
-      { id: 'l2', name: 'Vice-Chair', holderId: 's2', since: d(-160), summary: 'Supports the Chairperson and runs partnerships.', duties: ['Lead activities when the Chairperson is away', 'Find grants and sponsors', 'Invite speakers and experts'] },
-      { id: 'l3', name: 'Secretary', holderId: 's3', since: d(-160), summary: 'Keeps the branch organised and on record.', duties: ['Record attendance at every activity', 'Write activity reports', 'Keep the academic calendar up to date'] },
-      { id: 'l4', name: 'Treasurer', holderId: 's4', since: d(-160), summary: 'Plans budgets and accounts for spending.', duties: ['Prepare activity budgets', 'Record money received and spent', 'Report on how grants were used'] },
-      { id: 'l5', name: 'Webmaster', holderId: 's5', since: d(-160), summary: 'Keeps members informed.', duties: ['Send reminders before activities and deadlines', 'Collect photographs from each activity', 'Help members complete their profiles'] },
+      { id: 'l1', name: 'Chairperson', holderId: 's1', since: d(-160), history: [{ studentId: 's12', since: d(-525), until: d(-160) }], summary: 'Leads the student branch and coordinates its work.', duties: ['Prepare the annual activity plan', 'Coordinate the committee and review progress', 'Represent the branch in department meetings'] },
+      { id: 'l2', name: 'Vice-Chair', holderId: 's2', since: d(-160), history: [{ studentId: 's11', since: d(-525), until: d(-160) }], summary: 'Supports the Chairperson and runs partnerships.', duties: ['Lead activities when the Chairperson is away', 'Find grants and sponsors', 'Invite speakers and experts'] },
+      { id: 'l3', name: 'Secretary', holderId: 's3', since: d(-160), history: [{ studentId: 's1', since: d(-525), until: d(-160) }], summary: 'Keeps the branch organised and on record.', duties: ['Record attendance at every activity', 'Write activity reports', 'Keep the academic calendar up to date'] },
+      { id: 'l4', name: 'Treasurer', holderId: 's4', since: d(-160), history: [{ studentId: 's2', since: d(-525), until: d(-160) }], summary: 'Plans budgets and accounts for spending.', duties: ['Prepare activity budgets', 'Record money received and spent', 'Report on how grants were used'] },
+      { id: 'l5', name: 'Webmaster', holderId: 's5', since: d(-160), history: [], summary: 'Keeps members informed.', duties: ['Send reminders before activities and deadlines', 'Collect photographs from each activity', 'Help members complete their profiles'] },
     ],
     achievements,
     activities,
@@ -190,6 +197,7 @@ export function createSeed(): Database {
       notice('n2', 'Achievement to verify', 'Ishita Joshi submitted "Python for Data Analysis".', 'faculty', 1, '/achievements'),
       notice('n3', 'Funding decision expected', 'Hackathon Title Sponsor closes in four days.', 'faculty', 2, '/funding/f2'),
       notice('n4', 'Registration is open', 'Winter Hackathon: Build for Campus. Teams of four.', 'student', 3, '/activities/e1'),
+      notice('n6', 'Proposal needs changes', 'Technical Poster Evening. Add a venue, and say which software students need to bring.', 's6', 1, '/activities/e12'),
       notice('n5', 'Achievement waiting for review', 'Your certificate "Python for Data Analysis" is being checked.', 's6', 4, '/achievements'),
     ],
     funding,

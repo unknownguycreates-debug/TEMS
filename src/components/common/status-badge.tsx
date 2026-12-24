@@ -13,7 +13,7 @@ const TONES: Record<Tone, string> = {
 const BY_TONE: Record<Exclude<Tone, 'neutral'>, string[]> = {
   success: ['Approved', 'Verified', 'Conducted', 'Present'],
   info: ['Applied', 'Open'],
-  warning: ['Proposed', 'Pending'],
+  warning: ['Proposed', 'Pending', 'Returned'],
   danger: ['Rejected', 'Absent'],
 }
 const LOOKUP = new Map<string, Tone>(Object.entries(BY_TONE).flatMap(([tone, names]) => names.map((n) => [n, tone as Tone] as const)))

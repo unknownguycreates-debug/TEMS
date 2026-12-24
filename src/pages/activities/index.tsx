@@ -25,7 +25,7 @@ export default function Activities() {
   const attended = (id: string) => db.activities.find((a) => a.id === id)?.participants.find((p) => p.studentId === me?.id)
   const conducted = [...y.conducted].reverse()
   const rows = {
-    planned: y.activities.filter((a) => a.status !== 'Completed'),
+    planned: db.activities.filter((a) => a.status !== 'Completed' && inYear(a.date) && (a.status !== 'Returned' || user.manages || a.proposedBy === me?.id)).sort((a, b) => a.date.localeCompare(b.date)),
     conducted,
     mineConducted: conducted.filter((a) => me && a.conductedBy.includes(me.id)),
     mineAttended: conducted.filter((a) => attended(a.id)?.attendance === 'Present'),
@@ -33,7 +33,7 @@ export default function Activities() {
   const past = view !== 'planned'
   return (
     <div className="grid grid-cols-1 gap-6">
-      <PageHeader title="Activities" description={`What the branch has conducted and plans to conduct in ${label}.`} actions={<Button onClick={() => openActivityForm({ approved: user.manages, onDone: (id) => navigate(`/activities/${id}`) })}><Plus />{user.manages ? 'Add activity' : 'Propose activity'}</Button>} />
+      <PageHeader title="Activities" description={`What the branch has conducted and plans to conduct in ${label}.`} actions={<Button onClick={() => openActivityForm({ proposedBy: me?.id, onDone: (id) => navigate(`/activities/${id}`) })}><Plus />{user.manages ? 'Add activity' : 'Propose activity'}</Button>} />
       <StatStrip
         stats={[
           { label: 'Conducted', value: y.conducted.length, note: 'By the branch' }, { label: 'Planned', value: y.activities.length - y.conducted.length },

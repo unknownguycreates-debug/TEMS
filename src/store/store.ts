@@ -1,10 +1,11 @@
+import { addDays, parseISO } from 'date-fns'
 import { useMemo, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { createSeed } from '@/data/seed'
 import { FACULTY_LABEL, STUDENT_LABEL } from '@/lib/constants'
-import { today } from '@/lib/dates'
+import { fmtDate, fmtTime, isUpcoming, today, toISO } from '@/lib/dates'
 import { uid } from '@/lib/format'
-import type { Collection, Database, Notification, Session, Student } from '@/types'
+import type { Collection, Database, Notification, Reminder, Session, Student } from '@/types'
 
 const DB_KEY = 'sb-portal-db-v2'
 const SESSION_KEY = 'sb-portal-session-v2'
@@ -29,7 +30,21 @@ const write = (key: string, value: unknown) => {
   }
 }
 
-let db: Database = read<Database>(DB_KEY) ?? createSeed()
+/** Fills in fields added since this browser last saved its data. */
+const upgrade = (saved: Database): Database => ({
+  ...saved,
+  positions: saved.positions.map((p) => ({ ...p, history: p.history ?? [] })),
+  activities: saved.activities.map((a) => ({
+    ...a,
+    proposedBy: a.proposedBy ?? (a.status === 'Proposed' ? (a.conductedBy[0] ?? '') : ''),
+    remark: a.remark ?? '',
+    feedback: a.feedback ?? [],
+    reminderReadBy: a.reminderReadBy ?? [],
+  })),
+})
+
+const saved = read<Database>(DB_KEY)
+let db: Database = saved ? upgrade(saved) : createSeed()
 let session: Session | null = read<Session>(SESSION_KEY)
 const listeners = new Set<() => void>()
 
@@ -118,31 +133,53 @@ export function useCurrentUser(): CurrentUser {
   }, [current, students, staff, positions])
 }
 
-const isFor = (audience: string, user: CurrentUser) => audience === 'all' || audience === user.stakeholder || audience === user.id
+const isFor = (audience: string, user: CurrentUser, { activities }: Database) =>
+  audience === 'all' || audience === user.stakeholder || audience === user.id ||
+  (audience.startsWith('activity:') && !!activities.find((a) => a.id === audience.slice(9))?.participants.some((p) => p.studentId === user.id))
+
+/** Members registered for an approved activity are reminded the day before. Nobody has to set this up. */
+const automaticReminders = ({ activities }: Database) =>
+  activities
+    .filter((a) => a.status === 'Approved' && isUpcoming(a.date))
+    .map((a) => ({
+      id: a.id,
+      title: a.title,
+      body: `${fmtDate(a.date)}, ${fmtTime(a.time)}. ${a.venue || 'Venue to be announced'}.`,
+      date: toISO(addDays(parseISO(a.date), -1)),
+      audience: `activity:${a.id}`,
+      by: 'the portal',
+      readBy: a.reminderReadBy,
+    }))
 
 /** Notifications for this user. A reminder joins the list on its date. */
 export function useNotifications() {
   const db = useDB()
   const user = useCurrentUser()
+  const due = <T extends Reminder>(r: T) => ({ ...r, title: `Reminder: ${r.title}`, date: new Date(`${r.date}T00:00`).toISOString() })
   const mine = [
     ...db.notifications.map((n) => ({ ...n, source: 'notifications' as const })),
-    ...db.reminders.filter((r) => r.date <= today()).map((r) => ({ ...r, title: `Reminder: ${r.title}`, date: new Date(`${r.date}T00:00`).toISOString(), link: '/reminders', source: 'reminders' as const })),
+    ...db.reminders.filter((r) => r.date <= today()).map((r) => ({ ...due(r), link: '/reminders', source: 'reminders' as const })),
+    ...automaticReminders(db).filter((r) => r.date <= today()).map((r) => ({ ...due(r), link: `/activities/${r.id}`, source: 'activities' as const })),
   ]
-    .filter((n) => isFor(n.audience, user))
+    .filter((n) => isFor(n.audience, user, db))
     .sort((a, b) => b.date.localeCompare(a.date))
   type Item = (typeof mine)[number]
   const isRead = (n: Item) => n.readBy.includes(user.id)
   const markRead = (n: Item) => {
-    if (!isRead(n)) store.update(n.source, n.id, (row) => ({ readBy: [...row.readBy, user.id] }))
+    if (isRead(n)) return
+    if (n.source === 'activities') store.update('activities', n.id, (a) => ({ reminderReadBy: [...a.reminderReadBy, user.id] }))
+    else store.update(n.source, n.id, (row) => ({ readBy: [...row.readBy, user.id] }))
   }
   return { items: mine, unread: mine.filter((n) => !isRead(n)).length, isRead, markRead, markAll: () => mine.forEach(markRead) }
 }
 
 /** Reminders still ahead: the ones sent to this user, plus every one for people who manage reminders. */
 export function useUpcomingReminders() {
-  const { reminders } = useDB()
+  const db = useDB()
   const user = useCurrentUser()
-  return reminders.filter((r) => r.date > today() && (user.manages || isFor(r.audience, user))).sort((a, b) => a.date.localeCompare(b.date))
+  return [...db.reminders.map((r) => ({ ...r, automatic: false })), ...automaticReminders(db).map((r) => ({ ...r, automatic: true }))]
+    .filter((r) => r.date > today() && (user.manages || isFor(r.audience, user, db)))
+    .sort((a, b) => a.date.localeCompare(b.date))
 }
 
 /** Look up a student by id with a safe fallback name. */

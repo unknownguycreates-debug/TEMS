@@ -26,6 +26,13 @@ Member Student opens one sample profile. Use the account menu to switch between 
 
 Profiles with photos, positions and responsibilities, achievements, activities conducted and attended, the academic calendar, reminders and notifications, and funding.
 
+## Activity flow
+
+1. A member proposes an activity. The Faculty Advisor approves it or sends it back with a reason, and the member edits and resubmits.
+2. Members register. The portal reminds them the day before.
+3. The Faculty Advisor marks attendance and marks the activity as conducted.
+4. Members who were present download a participation certificate and leave feedback.
+
 ## Folder structure
 
 ```

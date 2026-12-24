@@ -2,6 +2,7 @@ import { Check, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Facts, PageHeader, Panel } from '@/components/common/blocks'
+import { AttendeePanel, FeedbackPanel } from '@/components/common/activity-feedback'
 import { DataTable } from '@/components/common/data-table'
 import { confirmAction, openForm } from '@/components/common/dialogs'
 import { AttachedFiles } from '@/components/common/file-upload'
@@ -22,14 +23,26 @@ const join = (a: Activity, studentId: string) => patch(a.id, (x) => ({ participa
 
 const approve = (a: Activity) => {
   patch(a.id, { status: 'Approved' })
-  a.conductedBy.forEach((id) => store.notify({ title: 'Activity approved', body: a.title, audience: id, link: `/activities/${a.id}` }))
+  new Set([a.proposedBy, ...a.conductedBy].filter(Boolean)).forEach((id) => store.notify({ title: 'Activity approved', body: a.title, audience: id, link: `/activities/${a.id}` }))
   store.notify({ title: 'Registration is open', body: `${a.title}, ${fmtDate(a.date)}.`, audience: 'student', link: `/activities/${a.id}` })
   toast.success('Activity approved. Registration is open.')
 }
+const sendBack = (a: Activity) =>
+  openForm({
+    title: 'Send back for changes', submitLabel: 'Send back', fields: [{ name: 'remark', label: 'What should change?', type: 'textarea' }],
+    onSubmit: ({ remark }) => {
+      patch(a.id, { status: 'Returned', remark })
+      if (a.proposedBy) store.notify({ title: 'Proposal needs changes', body: `${a.title}. ${remark}`, audience: a.proposedBy, link: `/activities/${a.id}` })
+      toast.success('Sent back to the student')
+    },
+  })
+const tellCertificateReady = (a: Activity, ids: string[]) => ids.forEach((id) => store.notify({ title: 'Your certificate is ready', body: `${a.title}. Download it and leave your feedback.`, audience: id, link: `/activities/${a.id}` }))
+const presentIds = (a: Activity) => a.participants.filter((p) => p.attendance === 'Present').map((p) => p.studentId)
+
 const complete = (a: Activity) =>
   confirmAction({
-    title: 'Mark as conducted?', body: `${a.title} moves to conducted activities and counts on the profiles of ${plural(a.conductedBy.length, 'organiser')}. Mark attendance for everyone who came.`, confirmLabel: 'Mark as conducted',
-    onConfirm: () => (patch(a.id, { status: 'Completed' }), toast.success('Marked as conducted')),
+    title: 'Mark as conducted?', body: `${a.title} moves to conducted activities and counts on the profiles of ${plural(a.conductedBy.length, 'organiser')}. Everyone marked present gets a certificate and a feedback form.`, confirmLabel: 'Mark as conducted',
+    onConfirm: () => (patch(a.id, { status: 'Completed' }), tellCertificateReady(a, presentIds(a)), toast.success('Marked as conducted')),
   })
 
 export default function ActivityDetails() {
@@ -37,6 +50,7 @@ export default function ActivityDetails() {
   const a = useDB().activities.find((x) => x.id === id)
   const user = useCurrentUser()
   const navigate = useNavigate()
+  const { name } = useStudentLookup()
   if (!a) return <NotFound what="activity" />
   const manage = user.manages
   const mine = a.participants.find((p) => p.studentId === user.id)
@@ -51,7 +65,9 @@ export default function ActivityDetails() {
       title: 'Cancel your registration?', body: 'Your seat goes to another member.', confirmLabel: 'Cancel registration', destructive: true,
       onConfirm: () => (patch(a.id, (x) => ({ participants: x.participants.filter((p) => p.studentId !== user.id) })), toast.success('Registration cancelled')),
     })
-  const canRemind = user.manages && a.status !== 'Completed'
+  const canRemind = manage && a.status === 'Approved'
+  const mayRevise = !!a.proposedBy && a.proposedBy === user.id && (a.status === 'Proposed' || a.status === 'Returned')
+  const remove = () => removeRecord('activities', a.id, a.title, () => navigate('/activities'))
   return (
     <div className="grid grid-cols-1 gap-6">
       <PageHeader
@@ -61,29 +77,33 @@ export default function ActivityDetails() {
         actions={
           <>
             {canJoin && (mine ? <Button variant="outline" onClick={cancel}>Cancel registration</Button> : <Button onClick={register}>Register</Button>)}
-            {user.manages && a.status === 'Proposed' && <Button onClick={() => approve(a)}>Approve activity</Button>}
+            {manage && a.status === 'Proposed' && <><Button variant="outline" onClick={() => sendBack(a)}>Send back</Button><Button onClick={() => approve(a)}>Approve activity</Button></>}
+            {mayRevise && <><Button variant="outline" onClick={remove}>Withdraw</Button><Button onClick={() => openActivityForm({ activity: a, proposedBy: user.id })}>{a.status === 'Returned' ? 'Edit and resubmit' : 'Edit proposal'}</Button></>}
             {manage && a.status === 'Approved' && !isUpcomingAfterToday(a.date) && <Button onClick={() => complete(a)}>Mark as conducted</Button>}
-            {canRemind && <Button variant="outline" onClick={() => openReminderForm(user.name, undefined, { title: a.title, body: `${fmtDate(a.date)}, ${fmtTime(a.time)}. ${a.venue || 'Venue to be announced'}.` })}>Set reminder</Button>}
-            {manage && <><Button variant="outline" size="icon" aria-label="Edit activity" onClick={() => openActivityForm({ activity: a })}><Pencil /></Button><Button variant="outline" size="icon" aria-label="Delete activity" onClick={() => removeRecord('activities', a.id, a.title, () => navigate('/activities'))}><Trash2 /></Button></>}
+            {canRemind && <Button variant="outline" onClick={() => openReminderForm(user.name, undefined, { audience: `activity:${a.id}`, title: a.title, body: `${fmtDate(a.date)}, ${fmtTime(a.time)}. ${a.venue || 'Venue to be announced'}.` })}>Set reminder</Button>}
+            {manage && <><Button variant="outline" size="icon" aria-label="Edit activity" onClick={() => openActivityForm({ activity: a })}><Pencil /></Button><Button variant="outline" size="icon" aria-label="Delete activity" onClick={remove}><Trash2 /></Button></>}
           </>
         }
       />
+      {a.status === 'Returned' && <div className="bg-warning-soft rounded-md px-4 py-3"><p className="text-warning font-semibold">The Faculty Advisor asked for changes</p><p className="mt-0.5">{a.remark}</p></div>}
       {mine && <p className="bg-success-soft text-success rounded-md px-4 py-2.5 font-medium">{mine.attendance === 'Pending' ? 'You are registered for this activity.' : `Your attendance: ${mine.attendance}.`}</p>}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
         <div className="grid grid-cols-1 gap-6 lg:col-span-2">
           <Panel title="About this activity"><p className="max-w-2xl text-base leading-relaxed">{a.description}</p></Panel>
+          {user.student && a.status === 'Completed' && mine?.attendance === 'Present' && <AttendeePanel activity={a} student={user.student} />}
           {a.status === 'Completed' && (
             <Panel title="Report" action={manage && <Button size="sm" variant="outline" onClick={() => openReportForm(a)}><Pencil />{a.report ? 'Edit report' : 'Write report'}</Button>}>
               {a.report ? <p className="max-w-2xl text-base leading-relaxed">{a.report}</p> : <p className="text-muted-foreground">The report has not been written yet.</p>}
               <AttachedFiles files={a.files} className="mt-4" />
             </Panel>
           )}
+          {manage && a.status === 'Completed' && <FeedbackPanel activity={a} />}
           <Participants a={a} user={user} />
           {manage && <Budget a={a} />}
         </div>
         <Panel title="Conducted by">
           {a.conductedBy.length ? <ul className="grid gap-3">{a.conductedBy.map((id) => <li key={id}><Member id={id} /></li>)}</ul> : <p className="text-muted-foreground">Nobody is assigned yet.</p>}
-          <div className="mt-5 border-t pt-5"><Facts columns={1} items={[['Date and time', `${fmtDate(a.date)}, ${fmtTime(a.time)}`], ['Venue', a.venue || 'To be announced'], a.status === 'Completed' ? ['Attendance', `${present(a)} of ${a.participants.length} registered`] : ['Seats', `${a.participants.length} of ${a.seats} taken`]]} /></div>
+          <div className="mt-5 border-t pt-5"><Facts columns={1} items={[['Date and time', `${fmtDate(a.date)}, ${fmtTime(a.time)}`], ['Venue', a.venue || 'To be announced'], ...(a.proposedBy ? [['Proposed by', name(a.proposedBy)] as [string, string]] : []), a.status === 'Completed' ? ['Attendance', `${present(a)} of ${a.participants.length} registered`] : ['Seats', `${a.participants.length} of ${a.seats} taken`]]} /></div>
         </Panel>
       </div>
     </div>
@@ -95,16 +115,21 @@ const isUpcomingAfterToday = (iso: string) => isUpcoming(iso) && iso !== new Dat
 
 function Participants({ a, user }: { a: Activity; user: CurrentUser }) {
   const { name } = useStudentLookup()
-  if (a.status === 'Proposed') return null
+  if (a.status === 'Proposed' || a.status === 'Returned') return null
   const manage = user.manages
-  const set = (id: string, attendance: 'Present' | 'Absent') => patch(a.id, (x) => ({ participants: x.participants.map((p) => (p.studentId === id ? { ...p, attendance } : p)) }))
+  /** After the activity is conducted, anyone newly marked present hears about the certificate. */
+  const tellIfDone = (ids: string[]) => a.status === 'Completed' && tellCertificateReady(a, ids)
+  const set = (id: string, attendance: 'Present' | 'Absent') => {
+    if (attendance === 'Present' && !presentIds(a).includes(id)) tellIfDone([id])
+    patch(a.id, (x) => ({ participants: x.participants.map((p) => (p.studentId === id ? { ...p, attendance } : p)) }))
+  }
   const taken = new Set(a.participants.map((p) => p.studentId))
   const add = () =>
     openForm({
       title: 'Register a member', submitLabel: 'Register', fields: [{ name: 'studentId', label: 'Member', type: 'select', options: studentOptions().filter((s) => !taken.has(s.value)) }],
       onSubmit: ({ studentId }) => (join(a, studentId), toast.success('Member registered')),
     })
-  const markRest = () => (patch(a.id, (x) => ({ participants: x.participants.map((p) => (p.attendance === 'Pending' ? { ...p, attendance: 'Present' } : p)) })), toast.success('Everyone still pending is marked present'))
+  const markRest = () => (tellIfDone(a.participants.filter((p) => p.attendance === 'Pending').map((p) => p.studentId)), patch(a.id, (x) => ({ participants: x.participants.map((p) => (p.attendance === 'Pending' ? { ...p, attendance: 'Present' } : p)) })), toast.success('Everyone still pending is marked present'))
   return (
     <Panel title={a.status === 'Completed' ? 'Attendance' : 'Registered members'} action={manage && <div className="flex gap-2">{a.participants.some((p) => p.attendance === 'Pending') && !isUpcomingAfterToday(a.date) && <Button size="sm" variant="outline" onClick={markRest}>Mark rest present</Button>}<Button size="sm" variant="outline" onClick={add}><Plus />Register member</Button></div>} flush>
       <DataTable

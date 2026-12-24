@@ -8,7 +8,7 @@ import { VerifyActions } from '@/components/common/verify-actions'
 import { AttachedFiles } from '@/components/common/file-upload'
 import { Button } from '@/components/ui/button'
 import { fmtDate } from '@/lib/dates'
-import { attendedBy, conductedBy, positionsOf } from '@/lib/metrics'
+import { attendedBy, conductedBy, pastPositionsOf, positionsOf } from '@/lib/metrics'
 import { openAchievementForm, openOwnDetailsForm, openStudentForm } from '@/lib/record-forms'
 import { store, useCurrentUser, useDB } from '@/store/store'
 import type { Student } from '@/types'
@@ -42,6 +42,7 @@ export function ProfileView({ student: s }: { student: Student }) {
   const own = user.id === s.id
   const staff = user.manages
   const positions = positionsOf(s.id, db)
+  const past = pastPositionsOf(s.id, db)
   const conducted = byDate(conductedBy(s.id, db))
   const attended = byDate(attendedBy(s.id, db))
   const achievements = byDate(db.achievements.filter((a) => a.studentId === s.id && (own || staff || a.status === 'Verified')))
@@ -68,6 +69,12 @@ export function ProfileView({ student: s }: { student: Student }) {
                 ))}
               </div>
             ) : <p className="text-muted-foreground">No committee position at the moment.</p>}
+            {past.length > 0 && (
+              <div className="mt-5 border-t pt-4">
+                <h3 className="text-muted-foreground text-[13px]">Earlier positions</h3>
+                <ul className="mt-1 space-y-1">{past.map((h) => <li key={h.name + h.since}><span className="font-medium">{h.name}</span><span className="text-muted-foreground">, {fmtDate(h.since)} to {fmtDate(h.until)}</span></li>)}</ul>
+              </div>
+            )}
           </Panel>
           <Panel title="Achievements" action={own && <Button size="sm" variant="outline" onClick={() => openAchievementForm(s.id)}><Plus />Add achievement</Button>}>
             {achievements.length ? (

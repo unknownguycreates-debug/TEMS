@@ -5,20 +5,20 @@ import { PageHeader, Portrait } from '@/components/common/blocks'
 import { confirmAction } from '@/components/common/dialogs'
 import { removeRecord } from '@/components/common/record-actions'
 import { Button } from '@/components/ui/button'
-import { fmtDate } from '@/lib/dates'
-import { openAssignForm, openPositionForm } from '@/lib/record-forms'
-import { store, useCurrentUser, useDB, useStudentLookup } from '@/store/store'
+import { fmtDate, today } from '@/lib/dates'
+import { openAssignForm, openPositionForm, setHolder } from '@/lib/record-forms'
+import { useCurrentUser, useDB, useStudentLookup } from '@/store/store'
 import type { Position } from '@/types'
 
 const vacate = (p: Position, holder: string) =>
   confirmAction({
-    title: `Remove ${holder} as ${p.name}?`, body: 'The position becomes vacant until you assign someone.', confirmLabel: 'Remove', destructive: true,
-    onConfirm: () => (store.update('positions', p.id, { holderId: '', since: '' }), toast.success(`${p.name} is now vacant`)),
+    title: `Remove ${holder} as ${p.name}?`, body: 'The position becomes vacant until you assign someone. The history keeps their term.', confirmLabel: 'Remove', destructive: true,
+    onConfirm: () => (setHolder(p.id, '', today()), toast.success(`${p.name} is now vacant`)),
   })
 
 export default function Positions() {
   const { positions } = useDB()
-  const { get } = useStudentLookup()
+  const { get, name } = useStudentLookup()
   const manage = useCurrentUser().manages
   return (
     <div className="grid grid-cols-1 gap-6">
@@ -36,6 +36,12 @@ export default function Positions() {
                 {s && <p><Link to={`/members/${s.id}`} className="text-primary font-medium hover:underline">{s.name}</Link><span className="text-muted-foreground">, since {fmtDate(p.since)}</span></p>}
                 <p className="text-muted-foreground mt-1">{p.summary}</p>
                 <ul className="mt-3 list-disc space-y-1 pl-5">{p.duties.map((d) => <li key={d}>{d}</li>)}</ul>
+                {p.history.length > 0 && (
+                  <div className="mt-4 border-t pt-3">
+                    <h3 className="text-muted-foreground text-[13px]">Held before by</h3>
+                    <ul className="mt-1 space-y-1">{p.history.map((h) => <li key={h.studentId + h.since}><Link to={`/members/${h.studentId}`} className="font-medium hover:underline">{name(h.studentId)}</Link><span className="text-muted-foreground">, {fmtDate(h.since)} to {fmtDate(h.until)}</span></li>)}</ul>
+                  </div>
+                )}
                 {manage && (
                   <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-4">
                     <Button size="sm" variant="outline" onClick={() => openAssignForm(p)}>{s ? 'Change holder' : 'Assign member'}</Button>
