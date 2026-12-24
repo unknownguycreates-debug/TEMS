@@ -1,0 +1,233 @@
+import { toast } from 'sonner'
+import { openForm } from '@/components/common/dialogs'
+import { ACADEMIC_KINDS, ACHIEVEMENT_TYPES, ACTIVITY_CATEGORIES, DEPARTMENTS, FUNDING_TYPES, TOOLS } from '@/lib/constants'
+import { fmtDate, fromToday, today } from '@/lib/dates'
+import { uid } from '@/lib/format'
+import { store } from '@/store/store'
+import type { AcademicDate, Achievement, Activity, Funding, Position, Reminder, Student } from '@/types'
+
+/** Each form adds a record, or edits the record it is given. */
+
+export const studentOptions = () => store.get().students.map((s) => ({ value: s.id, label: s.name }))
+const nameOf = (id: string) => store.get().students.find((s) => s.id === id)?.name ?? ''
+
+export function openStudentForm(s?: Student) {
+  openForm({
+    title: s ? 'Edit member profile' : 'Add member',
+    description: s ? undefined : 'Add the photo from the profile page once the member is saved.',
+    submitLabel: s ? 'Save profile' : 'Add member',
+    values: s ? { ...s, year: String(s.year) } : { year: '1', department: DEPARTMENTS[0], joined: today() },
+    fields: [
+      { name: 'name', label: 'Full name', half: true },
+      { name: 'enrollment', label: 'College ID', half: true },
+      { name: 'department', label: 'Department', type: 'select', options: DEPARTMENTS, half: true },
+      { name: 'year', label: 'Year of study', type: 'select', options: ['1', '2', '3', '4'], half: true },
+      { name: 'email', label: 'College email', type: 'email', half: true },
+      { name: 'phone', label: 'Phone', half: true, optional: true },
+      { name: 'ieeeNo', label: 'IEEE member number', half: true, optional: true },
+      { name: 'joined', label: 'Member since', type: 'date', half: true },
+      { name: 'about', label: 'About', type: 'textarea', optional: true },
+    ],
+    onSubmit: (v) => {
+      const row = { ...v, year: Number(v.year) }
+      if (s) store.update('students', s.id, row)
+      else store.add('students', { ...(row as unknown as Omit<Student, 'id'>), photo: '' })
+      toast.success(s ? 'Profile saved' : 'Member added')
+    },
+  })
+}
+
+export const openOwnDetailsForm = (person: { email: string; phone: string; about: string }, save: (v: { email: string; phone: string; about: string }) => void) =>
+  openForm({
+    title: 'Edit my details', submitLabel: 'Save details', values: person,
+    fields: [{ name: 'email', label: 'College email', type: 'email', half: true }, { name: 'phone', label: 'Phone', half: true, optional: true }, { name: 'about', label: 'About', type: 'textarea', optional: true }],
+    onSubmit: (v) => (save(v as { email: string; phone: string; about: string }), toast.success('Your details are saved')),
+  })
+
+export function openPositionForm(p?: Position) {
+  openForm({
+    title: p ? `Edit ${p.name}` : 'Add position',
+    submitLabel: p ? 'Save position' : 'Add position',
+    values: p ? { ...p, duties: p.duties.join('\n') } : {},
+    fields: [
+      { name: 'name', label: 'Position' },
+      { name: 'summary', label: 'Role in one line' },
+      { name: 'duties', label: 'Responsibilities', type: 'textarea', hint: 'One on each line' },
+      { name: 'tools', label: 'Can manage', type: 'checks', options: TOOLS, optional: true },
+    ],
+    onSubmit: (v) => {
+      const row = { name: v.name, summary: v.summary, tools: v.tools, duties: (v.duties as string).split('\n').map((d) => d.trim()).filter(Boolean) }
+      if (p) store.update('positions', p.id, row)
+      else store.add('positions', { ...row, holderId: '', since: '' })
+      toast.success(p ? 'Position saved' : 'Position added')
+    },
+  })
+}
+
+export const openAssignForm = (p: Position) =>
+  openForm({
+    title: `Assign ${p.name}`, submitLabel: 'Assign', values: { studentId: p.holderId, since: today() },
+    description: p.holderId ? `This replaces ${nameOf(p.holderId)}.` : undefined,
+    fields: [{ name: 'studentId', label: 'Member', type: 'select', options: studentOptions() }, { name: 'since', label: 'From', type: 'date', half: true }],
+    onSubmit: ({ studentId, since }) => {
+      store.update('positions', p.id, { holderId: studentId, since })
+      store.notify({ title: `You are now ${p.name}`, body: p.summary, audience: studentId, link: '/positions' })
+      toast.success(`${nameOf(studentId)} is now ${p.name}`)
+    },
+  })
+
+export function openAchievementForm(studentId: string, a?: Achievement) {
+  openForm({
+    title: a ? 'Edit achievement' : 'Add achievement',
+    description: 'The Faculty Advisor checks the evidence before it shows on your public profile.',
+    submitLabel: a ? 'Save and resubmit' : 'Submit for verification',
+    values: a ?? { date: today(), type: 'Certificate' },
+    fields: [
+      { name: 'title', label: 'Title' },
+      { name: 'type', label: 'Type', type: 'select', options: ACHIEVEMENT_TYPES, half: true },
+      { name: 'date', label: 'Date', type: 'date', half: true },
+      { name: 'issuer', label: 'Organiser, publisher or issuer' },
+      { name: 'description', label: 'Details', type: 'textarea', optional: true },
+      { name: 'evidence', label: 'Evidence', type: 'files' },
+    ],
+    onSubmit: (v) => {
+      if (a) store.update('achievements', a.id, { ...v, status: 'Pending', remark: '' })
+      else store.add('achievements', { ...(v as Omit<Achievement, 'id'>), studentId, status: 'Pending', remark: '' })
+      store.notify({ title: 'Achievement to verify', body: `${nameOf(studentId)} submitted "${v.title}".`, audience: 'faculty', link: '/achievements' })
+      toast.success('Submitted for verification')
+    },
+  })
+}
+
+/** Activities added by the Faculty Advisor are approved at once. Others wait for approval. */
+export function openActivityForm({ activity, approved, date, onDone }: { activity?: Activity; approved?: boolean; date?: string; onDone?: (id: string) => void }) {
+  openForm({
+    title: activity ? 'Edit activity' : approved ? 'Add activity' : 'Propose activity',
+    description: activity || approved ? undefined : 'The Faculty Advisor approves it before members can register.',
+    submitLabel: activity ? 'Save activity' : approved ? 'Add activity' : 'Send for approval',
+    values: activity ?? { date: date ?? fromToday(21), time: '10:00', seats: 60 },
+    fields: [
+      { name: 'title', label: 'Activity title' },
+      { name: 'description', label: 'Description', type: 'textarea' },
+      { name: 'category', label: 'Category', type: 'select', options: ACTIVITY_CATEGORIES, half: true },
+      { name: 'seats', label: 'Seats', type: 'number', half: true },
+      { name: 'date', label: 'Date', type: 'date', half: true },
+      { name: 'time', label: 'Start time', type: 'time', half: true },
+      { name: 'venue', label: 'Venue', optional: true },
+      { name: 'conductedBy', label: 'Conducted by', type: 'checks', options: studentOptions(), optional: true },
+    ],
+    onSubmit: (v) => {
+      if (activity) {
+        store.update('activities', activity.id, v)
+        toast.success('Activity saved')
+        return
+      }
+      const created = store.add('activities', { ...(v as Omit<Activity, 'id'>), status: approved ? 'Approved' : 'Proposed', participants: [], budget: [], report: '', files: [] })
+      if (approved) store.notify({ title: 'New activity', body: `${created.title}, ${fmtDate(created.date)}. Registration is open.`, audience: 'student', link: `/activities/${created.id}` })
+      else store.notify({ title: 'Activity to approve', body: created.title, audience: 'faculty', link: `/activities/${created.id}` })
+      toast.success(approved ? 'Activity added' : 'Sent for approval')
+      onDone?.(created.id)
+    },
+  })
+}
+
+export function openBudgetForm(a: Activity, lineId?: string) {
+  const line = a.budget.find((b) => b.id === lineId)
+  openForm({
+    title: line ? 'Edit budget line' : 'Add budget line', submitLabel: line ? 'Save line' : 'Add line', values: line,
+    fields: [
+      { name: 'head', label: 'Spent on' },
+      { name: 'planned', label: 'Planned in rupees', type: 'number', half: true },
+      { name: 'actual', label: 'Actual in rupees', type: 'number', half: true, optional: true },
+    ],
+    onSubmit: ({ head, planned, actual }) => {
+      const next = { head, planned, actual }
+      store.update('activities', a.id, (x) => ({ budget: line ? x.budget.map((b) => (b.id === line.id ? { ...b, ...next } : b)) : [...x.budget, { ...next, id: uid('b') }] }))
+      toast.success('Budget updated')
+    },
+  })
+}
+
+export const openReportForm = (a: Activity) =>
+  openForm({
+    title: `Report for ${a.title}`, submitLabel: 'Save report', values: a,
+    fields: [{ name: 'report', label: 'What happened', type: 'textarea' }, { name: 'files', label: 'Photographs and documents', type: 'files', optional: true }],
+    onSubmit: ({ report, files }) => (store.update('activities', a.id, { report, files }), toast.success('Report saved')),
+  })
+
+export function openAcademicForm(d?: AcademicDate, date?: string) {
+  openForm({
+    title: d ? 'Edit calendar date' : 'Add calendar date',
+    submitLabel: d ? 'Save date' : 'Add date',
+    values: d ?? { date: date ?? fromToday(14), kind: 'Meeting' },
+    fields: [
+      { name: 'title', label: 'Title' },
+      { name: 'kind', label: 'Type', type: 'select', options: ACADEMIC_KINDS },
+      { name: 'date', label: 'Date', type: 'date', half: true },
+      { name: 'end', label: 'Last day', type: 'date', half: true, optional: true },
+    ],
+    onSubmit: (v) => {
+      const row = { ...(v as Omit<AcademicDate, 'id'>), end: v.end > v.date ? v.end : '' }
+      if (d) store.update('academic', d.id, row)
+      else store.add('academic', row)
+      toast.success(d ? 'Date saved' : 'Date added to the calendar')
+    },
+  })
+}
+
+export function openReminderForm(by: string, r?: Reminder, values?: Partial<Reminder>) {
+  openForm({
+    title: r ? 'Edit reminder' : 'New reminder',
+    description: 'It appears under the bell of everyone you choose on the day you pick.',
+    submitLabel: r ? 'Save reminder' : 'Set reminder',
+    values: r ?? { date: fromToday(1), audience: 'student', ...values },
+    fields: [
+      { name: 'title', label: 'Remind about' },
+      { name: 'body', label: 'Message', type: 'textarea' },
+      { name: 'date', label: 'Remind on', type: 'date', half: true },
+      { name: 'audience', label: 'Who gets it', type: 'select', half: true, options: [{ value: 'student', label: 'All member students' }, { value: 'faculty', label: 'Faculty Advisor' }, { value: 'all', label: 'Everyone' }, ...studentOptions()] },
+    ],
+    onSubmit: (v) => {
+      if (r) store.update('reminders', r.id, { ...v, readBy: [] })
+      else store.add('reminders', { ...(v as Omit<Reminder, 'id'>), by, readBy: [] })
+      toast.success(r ? 'Reminder saved' : v.date <= today() ? 'Reminder sent' : `Reminder set for ${fmtDate(v.date)}`)
+    },
+  })
+}
+
+export function openFundingForm(f?: Funding) {
+  openForm({
+    title: f ? 'Edit funding' : 'Add funding',
+    submitLabel: f ? 'Save funding' : 'Add funding',
+    values: f ? { ...f, ownerId: f.ownerId || 'none' } : { type: 'IEEE Grant', deadline: fromToday(30), ownerId: 'none' },
+    fields: [
+      { name: 'title', label: 'Title' },
+      { name: 'provider', label: 'Provider', half: true },
+      { name: 'type', label: 'Type', type: 'select', options: FUNDING_TYPES, half: true },
+      { name: 'amount', label: 'Amount in rupees', type: 'number', half: true },
+      { name: 'deadline', label: 'Application deadline', type: 'date', half: true },
+      { name: 'eligibility', label: 'Eligibility', type: 'textarea' },
+      { name: 'ownerId', label: 'Handled by', type: 'select', options: [{ value: 'none', label: 'Not assigned' }, ...studentOptions()] },
+    ],
+    onSubmit: (v) => {
+      const row = { ...v, ownerId: v.ownerId === 'none' ? '' : v.ownerId }
+      if (f) store.update('funding', f.id, row)
+      else store.add('funding', { ...(row as unknown as Omit<Funding, 'id'>), status: 'Open', received: 0, spending: [] })
+      toast.success(f ? 'Funding saved' : 'Funding added')
+    },
+  })
+}
+
+export const openReceiptForm = (f: Funding) =>
+  openForm({
+    title: 'Record money received', submitLabel: 'Save', values: { received: f.received || f.amount },
+    fields: [{ name: 'received', label: 'Amount received in rupees', type: 'number' }],
+    onSubmit: ({ received }) => (store.update('funding', f.id, { received }), toast.success('Receipt recorded')),
+  })
+
+export const openSpendingForm = (f: Funding) =>
+  openForm({
+    title: `Spending from ${f.title}`, submitLabel: 'Add entry', values: { date: today() },
+    fields: [{ name: 'head', label: 'Spent on' }, { name: 'amount', label: 'Amount in rupees', type: 'number', half: true }, { name: 'date', label: 'Date', type: 'date', half: true }],
+    onSubmit: ({ head, amount, date }) => (store.update('funding', f.id, (x) => ({ spending: [...x.spending, { id: uid('z'), head, amount, date }] })), toast.success('Spending recorded')),
+  })

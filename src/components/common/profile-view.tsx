@@ -1,0 +1,104 @@
+import { Pencil, Plus } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { Facts, Panel, Portrait, RowList } from '@/components/common/blocks'
+import { PhotoUpload } from '@/components/common/photo-upload'
+import { StatusBadge } from '@/components/common/status-badge'
+import { VerifyActions } from '@/components/common/verify-actions'
+import { AttachedFiles } from '@/components/common/file-upload'
+import { Button } from '@/components/ui/button'
+import { fmtDate } from '@/lib/dates'
+import { attendedBy, conductedBy, positionsOf } from '@/lib/metrics'
+import { openAchievementForm, openOwnDetailsForm, openStudentForm } from '@/lib/record-forms'
+import { store, useCurrentUser, useDB } from '@/store/store'
+import type { Student } from '@/types'
+
+const byDate = <T extends { date: string }>(rows: T[]) => [...rows].sort((a, b) => b.date.localeCompare(a.date))
+
+/** Photo, name and headline facts at the top of every profile. */
+export function ProfileHeader({ name, photo, role, detail, about, controls, action }: { name: string; photo: string; role: string; detail: string; about: string; controls?: ReactNode; action?: ReactNode }) {
+  return (
+    <section className="bg-card flex flex-col gap-6 rounded-lg border p-5 sm:flex-row sm:p-6">
+      <div className="grid w-40 shrink-0 content-start gap-3">
+        <Portrait name={name} photo={photo} className="rounded-md" />
+        {controls}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-wrap content-start items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{name}</h1>
+          <p className="text-primary mt-1 text-base font-medium">{role}</p>
+          <p className="text-muted-foreground">{detail}</p>
+        </div>
+        {action}
+        {about && <p className="w-full max-w-2xl text-base leading-relaxed">{about}</p>}
+      </div>
+    </section>
+  )
+}
+
+export function ProfileView({ student: s }: { student: Student }) {
+  const db = useDB()
+  const user = useCurrentUser()
+  const own = user.id === s.id
+  const staff = user.can('approve')
+  const positions = positionsOf(s.id, db)
+  const conducted = byDate(conductedBy(s.id, db))
+  const attended = byDate(attendedBy(s.id, db))
+  const achievements = byDate(db.achievements.filter((a) => a.studentId === s.id && (own || staff || a.status === 'Verified')))
+  const patch = (change: Partial<Student>) => store.update('students', s.id, change)
+  return (
+    <div className="grid grid-cols-1 gap-6">
+      <ProfileHeader
+        name={s.name} photo={s.photo} about={s.about}
+        role={positions.map((p) => p.name).join(', ') || 'Member'}
+        detail={`${s.department}, year ${s.year}`}
+        controls={(own || staff) && <PhotoUpload photo={s.photo} onChange={(photo) => patch({ photo })} />}
+        action={staff ? <Button variant="outline" onClick={() => openStudentForm(s)}><Pencil />Edit profile</Button> : own ? <Button variant="outline" onClick={() => openOwnDetailsForm(s, patch)}><Pencil />Edit my details</Button> : undefined}
+      />
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 lg:col-span-2">
+          <Panel title="Position and responsibilities">
+            {positions.length ? (
+              <div className="grid gap-5">
+                {positions.map((p) => (
+                  <div key={p.id}>
+                    <h3 className="font-semibold">{p.name}<span className="text-muted-foreground font-normal"> since {fmtDate(p.since)}</span></h3>
+                    <ul className="mt-1.5 list-disc space-y-1 pl-5">{p.duties.map((d) => <li key={d}>{d}</li>)}</ul>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="text-muted-foreground">No committee position at the moment.</p>}
+          </Panel>
+          <Panel title="Achievements" action={own && <Button size="sm" variant="outline" onClick={() => openAchievementForm(s.id)}><Plus />Add achievement</Button>}>
+            {achievements.length ? (
+              <ul className="divide-y">
+                {achievements.map((a) => (
+                  <li key={a.id} className="py-3.5 first:pt-0 last:pb-0">
+                    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                      <div className="min-w-0"><p className="font-medium">{a.title}</p><p className="text-muted-foreground text-[13px]">{a.type}. {a.issuer}, {fmtDate(a.date)}</p></div>
+                      {staff && a.status === 'Pending' ? <div className="flex gap-1"><VerifyActions achievement={a} /></div> : (own || staff) && <StatusBadge status={a.status} />}
+                    </div>
+                    {a.description && <p className="mt-1.5">{a.description}</p>}
+                    {staff && a.status === 'Pending' && <AttachedFiles files={a.evidence} className="mt-2" />}
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-muted-foreground">{own ? 'Add an award, paper, certificate or result to start your record.' : 'No verified achievements yet.'}</p>}
+          </Panel>
+          <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
+            <Panel title="Activities conducted" description={`${conducted.length} in total`} flush>
+              <RowList rows={conducted} empty="None conducted yet." render={(a) => ({ to: `/activities/${a.id}`, title: a.title, detail: fmtDate(a.date) })} />
+            </Panel>
+            <Panel title="Activities attended" description={`${attended.length} in total`} flush>
+              <RowList rows={attended} empty="None attended yet." render={(a) => ({ to: `/activities/${a.id}`, title: a.title, detail: fmtDate(a.date) })} />
+            </Panel>
+          </div>
+        </div>
+        <Panel title="Details">
+          <Facts columns={1} items={[['Member since', fmtDate(s.joined)], ...((own || staff ? [['College ID', s.enrollment], ['IEEE member number', s.ieeeNo], ['Email', s.email], ['Phone', s.phone]] : []) as [string, string][])]} />
+          {positions.length > 0 && <Link to="/positions" className="text-primary mt-5 inline-block font-medium hover:underline">See the whole committee</Link>}
+        </Panel>
+      </div>
+    </div>
+  )
+}

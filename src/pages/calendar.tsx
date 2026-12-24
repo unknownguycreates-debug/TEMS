@@ -1,0 +1,58 @@
+import { addDays, format, parseISO } from 'date-fns'
+import { Plus } from 'lucide-react'
+import { useParams } from 'react-router-dom'
+import { PageHeader, Panel, RouteTabs } from '@/components/common/blocks'
+import { DataTable } from '@/components/common/data-table'
+import { CalendarView, type CalendarItem } from '@/components/common/month-calendar'
+import { RecordActions, removeRecord } from '@/components/common/record-actions'
+import { Button } from '@/components/ui/button'
+import { ACADEMIC_KINDS } from '@/lib/constants'
+import { fmtDate, useAcademicYear } from '@/lib/dates'
+import { openAcademicForm } from '@/lib/record-forms'
+import { useCurrentUser, useDB } from '@/store/store'
+import type { AcademicDate, Database } from '@/types'
+
+function daysOf({ date, end }: AcademicDate) {
+  const days = [date]
+  while (end && days[days.length - 1] < end) days.push(format(addDays(parseISO(days[days.length - 1]), 1), 'yyyy-MM-dd'))
+  return days
+}
+
+/** College dates, branch activities and funding deadlines on one calendar. */
+export const calendarItems = (db: Database): CalendarItem[] => [
+  ...db.academic.flatMap((d) => daysOf(d).map((date) => ({ id: `${d.id}-${date}`, date, title: d.title, kind: 'academic' as const, to: '/calendar/dates' }))),
+  ...db.activities.map((a) => ({ id: a.id, date: a.date, time: a.time, title: a.title, kind: 'activity' as const, to: `/activities/${a.id}` })),
+  ...db.funding.filter((f) => f.status === 'Open' || f.status === 'Applied').map((f) => ({ id: f.id, date: f.deadline, title: `Closes: ${f.title}`, kind: 'funding' as const, to: `/funding/${f.id}` })),
+]
+
+export default function Calendar() {
+  const { view = 'month' } = useParams()
+  const db = useDB()
+  const { label, inYear } = useAcademicYear()
+  const manage = useCurrentUser().can('calendar')
+  return (
+    <div className="grid grid-cols-1 gap-6">
+      <PageHeader title="Academic calendar" description="Semester dates, examinations, branch activities and funding deadlines together." actions={manage && <Button onClick={() => openAcademicForm()}><Plus />Add date</Button>} />
+      <RouteTabs label="Calendar views" tabs={[{ to: '/calendar', label: 'Month', end: true }, { to: '/calendar/week', label: 'Week' }, { to: '/calendar/dates', label: 'College dates' }]} />
+      {view === 'dates' ? (
+        <Panel title={`College dates, ${label}`} flush>
+          <DataTable
+            rows={db.academic.filter((d) => inYear(d.date)).sort((a, b) => a.date.localeCompare(b.date))}
+            search={(d) => d.title}
+            searchLabel="Search dates"
+            filters={[{ label: 'Type', options: ACADEMIC_KINDS, match: (d, v) => d.kind === v }]}
+            empty={{ title: 'No college dates this year' }}
+            columns={[
+              { header: 'Title', cell: (d) => <span className="font-medium">{d.title}</span>, sort: (d) => d.title },
+              { header: 'Type', cell: (d) => d.kind, sort: (d) => d.kind },
+              { header: 'Date', cell: (d) => (d.end ? `${fmtDate(d.date)} to ${fmtDate(d.end)}` : fmtDate(d.date)), sort: (d) => d.date },
+            ]}
+            rowActions={manage ? (d) => <RecordActions name={d.title} onEdit={() => openAcademicForm(d)} onDelete={() => removeRecord('academic', d.id, d.title)} /> : undefined}
+          />
+        </Panel>
+      ) : (
+        <Panel flush><CalendarView key={view} mode={view === 'week' ? 'week' : 'month'} items={calendarItems(db)} onAdd={manage ? (d) => openAcademicForm(undefined, d) : undefined} /></Panel>
+      )}
+    </div>
+  )
+}

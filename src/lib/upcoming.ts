@@ -1,0 +1,10 @@
+import { isUpcoming } from '@/lib/dates'
+import type { Database } from '@/types'
+
+/** The next college dates, activities and open funding deadlines, soonest first. */
+export const comingUp = (db: Database) =>
+  [
+    ...db.activities.filter((a) => a.status === 'Approved').map((a) => ({ id: a.id, date: a.date, title: a.title, detail: a.category, to: `/activities/${a.id}` })),
+    ...db.academic.map((d) => ({ id: d.id, date: d.date, title: d.title, detail: d.kind, to: '/calendar/dates' })),
+    ...db.funding.filter((f) => f.status === 'Open').map((f) => ({ id: f.id, date: f.deadline, title: f.title, detail: 'Funding deadline', to: `/funding/${f.id}` })),
+  ].filter((x) => isUpcoming(x.date)).sort((a, b) => a.date.localeCompare(b.date))

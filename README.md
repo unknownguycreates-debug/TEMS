@@ -1,0 +1,55 @@
+# IEEE Student Branch Management Portal
+
+Plan. Execute. Track. Grow. A frontend prototype for a student branch, with sample data. It is not an official IEEE product.
+
+## Run it
+
+Needs Node.js 20.19 or newer.
+
+```bash
+npm install
+npm run dev
+```
+
+Open the address it prints, usually http://localhost:5173. `npm run build` makes a production build, `npm run preview` serves it, and `npm run typecheck` checks the types.
+
+## Demo users
+
+There are two logins on the sign-in page:
+
+- **Faculty Advisor** approves activities, verifies achievements, assigns positions, tracks funding and saves reports.
+- **Member Student** has a profile, activities, achievements and reminders. Holding a position (Chairperson, Vice-Chair, Secretary, Treasurer, Webmaster) unlocks the tools listed on the Positions page.
+
+Use the account menu to switch user or reset the demo data.
+
+## What it covers
+
+Profiles with photos, positions and responsibilities, achievements, activities conducted and attended, the academic calendar, reminders and notifications, and funding.
+
+## Folder structure
+
+```
+src/
+  assets/logos/     The four supplied logos
+  components/ui/    shadcn/ui building blocks
+  components/common/  Tables, dialogs, calendar, status badges, uploads
+  components/layout/  Sidebar, top bar, search, demo user switcher
+  components/charts/  Recharts wrappers
+  data/seed.ts      Sample data, dated relative to today
+  lib/              Permissions, dates, metrics, reports, CSV and PDF export
+  pages/            One file or folder per module
+  store/store.ts    In-browser store, saved to localStorage
+  types/            Shared types
+```
+
+## Limits of this version
+
+- There is no backend. Data lives in one browser and is not shared between people.
+- Sign-in has no password, and permissions only control what the interface shows.
+- Profile photos are cropped and saved in that browser. Other uploads keep only the file name and size.
+- Reminders and notifications appear inside the portal. No email or messages are sent.
+
+## Put it online
+
+- **Netlify or Vercel, from a repository:** build command `npm run build`, output folder `dist`. Page links and the no-index header are already configured.
+- **Netlify, by hand:** run `npm run build`, then drag the `dist` folder onto https://app.netlify.com/drop.
