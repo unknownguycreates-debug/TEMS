@@ -9,7 +9,6 @@ type InYear = (iso: string) => boolean
 export const planned = (a: Activity) => sum(a.budget, (b) => b.planned)
 export const spent = (a: Activity) => sum(a.budget, (b) => b.actual)
 export const used = (f: Funding) => sum(f.spending, (s) => s.amount)
-export const present = (a: Activity) => a.participants.filter((p) => p.attendance === 'Present').length
 
 /** Earlier terms of one member, across all positions. */
 export const pastPositionsOf = (id: string, db: Database) => db.positions.flatMap((p) => p.history.filter((h) => h.studentId === id).map((h) => ({ ...h, name: p.name })))
@@ -44,7 +43,7 @@ export function yearSummary(db: Database, inYear: InYear) {
     activities, conducted, achievements, funding,
     upcoming: activities.filter((a) => a.status !== 'Completed' && isUpcoming(a.date)),
     verified: achievements.filter((a) => a.status === 'Verified'),
-    tookPart: new Set(conducted.flatMap((a) => a.participants.filter((p) => p.attendance === 'Present').map((p) => p.studentId))).size,
+    registered: new Set(conducted.flatMap((a) => a.participants.map((p) => p.studentId))).size,
     received: sum(funding, (f) => f.received),
     used: sum(funding, used),
   }

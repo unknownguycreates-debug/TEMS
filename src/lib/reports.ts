@@ -1,7 +1,7 @@
 import { fmtDate } from '@/lib/dates'
 import type { ReportData } from '@/lib/export'
 import { inr, pct } from '@/lib/format'
-import { planned, positionsOf, present, recordOf, spent, used, yearSummary } from '@/lib/metrics'
+import { planned, positionsOf, recordOf, spent, used, yearSummary } from '@/lib/metrics'
 import type { Database } from '@/types'
 
 /** Downloadable reports, built live from the records of one academic year. */
@@ -12,9 +12,9 @@ export function buildReports(db: Database, label: string, inYear: (iso: string) 
   return [
     {
       id: 'annual', title: 'Annual activity report', description: 'Every activity with who conducted it and who came.', period,
-      summary: [['Activities conducted', String(y.conducted.length)], ['Still planned', String(y.activities.length - y.conducted.length)], ['Members who took part', String(y.tookPart)], ['Achievements verified', String(y.verified.length)], ['Funds received', inr(y.received)]],
-      columns: ['Activity', 'Date', 'Status', 'Conducted by', 'Registered', 'Present'],
-      rows: y.activities.map((a) => [a.title, fmtDate(a.date), a.status, a.conductedBy.map(name).join(', ') || 'Not set', a.participants.length, present(a)]),
+      summary: [['Activities conducted', String(y.conducted.length)], ['Still planned', String(y.activities.length - y.conducted.length)], ['Members registered', String(y.registered)], ['Achievements verified', String(y.verified.length)], ['Funds received', inr(y.received)]],
+      columns: ['Activity', 'Date', 'Status', 'Conducted by', 'Registered'],
+      rows: y.activities.map((a) => [a.title, fmtDate(a.date), a.status, a.conductedBy.map(name).join(', ') || 'Not set', a.participants.length]),
     },
     {
       id: 'members', title: 'Member report', description: 'Positions, activities and achievements for each member.', period,

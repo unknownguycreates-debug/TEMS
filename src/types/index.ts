@@ -92,8 +92,6 @@ export interface Activity extends Entity {
   /** Student ids of the members who conducted it. */
   conductedBy: string[]
   participants: { studentId: string; attendance: 'Pending' | 'Present' | 'Absent' }[]
-  /** Code of the attendance session while it is open. */
-  attendanceCode?: string
   budget: BudgetLine[]
   report: string
   files: FileRef[]
@@ -218,6 +216,17 @@ export interface Opportunity extends Entity {
   applicants: Applicant[]
 }
 
+/** Started by the Faculty Advisor at any time. It is not tied to an activity. */
+export interface AttendanceSession extends Entity {
+  title: string
+  date: ISODate
+  startedAt: string
+  /** Empty once the session has ended. */
+  code: string
+  /** Everyone expected at the session. */
+  members: { studentId: string; status: 'Pending' | 'Present' | 'Absent' }[]
+}
+
 export interface Resource extends Entity {
   title: string
   category: string
@@ -241,6 +250,7 @@ export interface Database {
   sprints: Sprint[]
   tasks: Task[]
   opportunities: Opportunity[]
+  sessions: AttendanceSession[]
   resources: Resource[]
 }
 

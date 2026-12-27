@@ -17,7 +17,7 @@ Open the address it prints, usually http://localhost:5173. `npm run build` makes
 
 There are two logins on the sign-in page:
 
-- **Faculty Advisor** manages every record: activities and attendance, achievements, positions (on member profiles), the calendar, reminders, funding and reports.
+- **Faculty Advisor** manages every record: activities, attendance, achievements, positions (on member profiles), the calendar, reminders, funding and reports.
 - **Member Student** has a profile, activities, achievements and reminders. Every member sees the same dashboard and menu, without Funding. A position such as Chairperson or Treasurer shows on the profile and unlocks nothing extra.
 
 Member Student opens one sample profile. Use the account menu to switch between the two logins or reset the demo data.
@@ -30,12 +30,13 @@ Profiles with photos, GitHub and LinkedIn links, positions and responsibilities,
 
 1. A member proposes an activity. The Faculty Advisor approves it or sends it back with a reason, and the member edits and resubmits.
 2. Members register. The portal reminds them the day before.
-3. The Faculty Advisor marks attendance and marks the activity as conducted.
-4. Members who were present download a participation certificate and leave feedback.
+3. The Faculty Advisor marks the activity as conducted.
+
+Attendance at activities is switched off for now. Certificates and feedback need it, so they are available only for the sample activities that already have it.
 
 ## Attendance by session code
 
-On the day of an activity, the Faculty Advisor starts a session on the Attendance page and tells members the code. Registered members open Attendance in their own login and enter the code with their college ID. Ending the session marks everyone else absent. The page also keeps past records, by activity and by member, and each member sees their own.
+The Faculty Advisor starts a session on the Attendance page at any time, for all member students or a chosen few, and tells them the code. Members open Attendance in their own login and enter the code with their college ID. Ending the session marks everyone else absent. The page also keeps past sessions and totals by member, and each member sees their own record.
 
 ## Tasks and sprints
 

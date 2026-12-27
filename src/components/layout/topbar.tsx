@@ -24,7 +24,7 @@ function Breadcrumb() {
   const db = useDB()
   const [section, second] = pathname.split('/').filter(Boolean)
   const parent = TITLES[section] ?? 'Page not found'
-  const record = [...db.activities, ...db.funding, ...db.tasks, ...db.opportunities].find((r) => r.id === second)?.title ?? db.students.find((s) => s.id === second)?.name
+  const record = [...db.activities, ...db.funding, ...db.tasks, ...db.opportunities, ...db.sessions].find((r) => r.id === second)?.title ?? db.students.find((s) => s.id === second)?.name
   const text = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, ' ')
   const tail = second ? (record ?? text(second)) : ''
   return (

@@ -1,6 +1,6 @@
 import { DEPARTMENTS } from '@/lib/constants'
 import { fromToday } from '@/lib/dates'
-import type { AcademicDate, AcademicKind, Achievement, AchievementType, Activity, Database, FileRef, Funding, Message, Notification, Opportunity, Reminder, Resource, Sprint, Stakeholder, Student, Task, TaskStatus } from '@/types'
+import type { AttendanceSession, AcademicDate, AcademicKind, Achievement, AchievementType, Activity, Database, FileRef, Funding, Message, Notification, Opportunity, Reminder, Resource, Sprint, Stakeholder, Student, Task, TaskStatus } from '@/types'
 
 /**
  * Sample data only. People, IDs, links and amounts are fictional.
@@ -49,11 +49,6 @@ const rated = (studentId: string, rating: number, comment: string) => ({ student
 const media = (slug: string) => [file(`${slug}-group-photo.jpg`, 2460), file(`${slug}-attendance.pdf`, 212)]
 
 const activities: Activity[] = [
-  activity({
-    id: 'e13', title: 'Project Help Desk', category: 'Workshop', date: d(0), venue: 'Seminar Hall 2', seats: 30, status: 'Approved',
-    description: 'Drop in with a project question and work through it with seniors.', conductedBy: ['s3'],
-    participants: ['s6', 's1', 's2', 's4', 's7', 's9', 's12', 's15'].map((studentId) => ({ studentId, attendance: 'Pending' as const })),
-  }),
   activity({
     id: 'e1', title: 'Winter Hackathon: Build for Campus', category: 'Hackathon', date: d(16), time: '09:00', venue: 'Central Computing Lab, Block B', seats: 80, status: 'Approved',
     description: 'A 24-hour hackathon where teams of four build working tools for real problems on campus, from lab booking to bus tracking.',
@@ -228,6 +223,16 @@ const opportunities: Opportunity[] = [
     description: 'Teams of three present a working idea for a safer campus.',
   }),
 ]
+const session = (id: string, title: string, day: number, absent: string[]): AttendanceSession => ({
+  id, title, date: d(day), startedAt: `${d(day)}T10:00:00.000Z`, code: '',
+  members: students.map((s) => ({ studentId: s.id, status: absent.includes(s.id) ? 'Absent' : 'Present' })),
+})
+const sessions: AttendanceSession[] = [
+  session('n1', 'Weekly branch meeting', -4, ['s6', 's11', 's19', 's24']),
+  session('n2', 'Weekly branch meeting', -11, ['s8', 's11', 's27']),
+  session('n3', 'Volunteer briefing', -18, ['s3', 's14', 's19', 's22', 's30']),
+]
+
 const resources: Resource[] = [
   { id: 'v1', title: 'IEEE student opportunities', category: 'Website', description: 'The official IEEE list of student grants, scholarships, awards and competitions.', link: 'https://students.ieee.org/student-opportunities/', files: [], date: d(-20) },
   { id: 'v2', title: 'Activity report format', category: 'Template', description: 'Use this format for the report after every activity.', link: '', files: [file('activity-report-format.docx', 48)], date: d(-34) },
@@ -277,6 +282,7 @@ export function createSeed(): Database {
     sprints,
     tasks,
     opportunities,
+    sessions,
     resources,
   })
 }

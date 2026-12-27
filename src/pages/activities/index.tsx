@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ACTIVITY_CATEGORIES } from '@/lib/constants'
 import { fmtDate, fmtTime, relativeDay, useAcademicYear } from '@/lib/dates'
-import { present, recordOf, yearSummary } from '@/lib/metrics'
+import { recordOf, yearSummary } from '@/lib/metrics'
 import { openActivityForm } from '@/lib/record-forms'
 import { useCurrentUser, useDB, useStudentLookup } from '@/store/store'
 
@@ -37,7 +37,7 @@ export default function Activities() {
       <StatStrip
         stats={[
           { label: 'Conducted', value: y.conducted.length, note: 'By the branch' }, { label: 'Planned', value: y.activities.length - y.conducted.length },
-          ...(mine ? [{ label: 'Conducted by me', value: mine.conducted }, { label: 'Attended by me', value: mine.attended }] : [{ label: 'Members who took part', value: y.tookPart, note: `of ${db.students.length}` }, { label: 'Waiting for approval', value: y.activities.filter((a) => a.status === 'Proposed').length }]),
+          ...(mine ? [{ label: 'Conducted by me', value: mine.conducted }, { label: 'Attended by me', value: mine.attended }] : [{ label: 'Members registered', value: y.registered, note: `of ${db.students.length}` }, { label: 'Waiting for approval', value: y.activities.filter((a) => a.status === 'Proposed').length }]),
         ]}
       />
       <Panel flush>
@@ -56,7 +56,7 @@ export default function Activities() {
             { header: 'Activity', cell: (a) => <span className="block max-w-72 whitespace-normal"><span className="block font-medium">{a.title}</span><span className="text-muted-foreground text-xs">{a.category}</span></span>, sort: (a) => a.title },
             { header: 'Date', cell: (a) => <span className="whitespace-nowrap">{fmtDate(a.date)}<span className="text-muted-foreground block text-xs">{past ? fmtTime(a.time) : relativeDay(a.date)}</span></span>, sort: (a) => a.date },
             { header: 'Conducted by', cell: (a) => <span className="block max-w-56 whitespace-normal">{a.conductedBy.map(name).join(', ') || 'Not set'}</span> },
-            { header: past ? 'Attended' : 'Registered', cell: (a) => (past ? `${present(a)} of ${a.participants.length}` : `${a.participants.length} of ${a.seats}`), sort: (a) => a.participants.length, align: 'right' },
+            { header: 'Registered', cell: (a) => (past ? a.participants.length : `${a.participants.length} of ${a.seats}`), sort: (a) => a.participants.length, align: 'right' },
             ...(past ? [] : [{ header: 'Status', cell: (a: (typeof rows)[number]) => <StatusBadge status={a.status} />, sort: (a: (typeof rows)[number]) => a.status }]),
           ]}
         />

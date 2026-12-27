@@ -1,41 +1,64 @@
 import { toast } from 'sonner'
 import { openForm } from '@/components/common/dialogs'
+import { today } from '@/lib/dates'
+import { studentOptions } from '@/lib/record-forms'
 import { store } from '@/store/store'
-import type { Activity, Student } from '@/types'
+import type { AttendanceSession, Student } from '@/types'
 
 // Letters and digits that look or sound alike, such as O and 0, are left out because the code is read aloud and typed.
 const SYMBOLS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(6)), (n) => SYMBOLS[n % SYMBOLS.length]).join('')
-
-/** Starts a session, or replaces the code of a running one. The earlier code stops working. */
-export const startSession = (a: Activity) => store.update('activities', a.id, { attendanceCode: newCode() })
-
-/** Ends the session. Members who did not mark their attendance are marked absent. */
-export const endSession = (a: Activity) =>
-  store.update('activities', a.id, (x) => ({ attendanceCode: '', participants: x.participants.map((p) => (p.attendance === 'Pending' ? { ...p, attendance: 'Absent' } : p)) }))
-
 const clean = (text: string) => text.replace(/\s/g, '').toUpperCase()
 
-/** Marks the student present and returns the activity, or says what is wrong. */
-function markPresent(student: Student, code: string, collegeId: string): { activity: Activity } | { error: string } {
-  const activity = store.get().activities.find((a) => a.attendanceCode && a.attendanceCode === clean(code))
-  if (!activity) return { error: 'No open attendance session has this code. Check it with the Faculty Advisor.' }
+export const presentIn = (s: AttendanceSession) => s.members.filter((m) => m.status === 'Present').length
+export const absentIn = (s: AttendanceSession) => s.members.filter((m) => m.status === 'Absent').length
+
+/** The Faculty Advisor can start a session at any time. It opens at once, with its own code. */
+export const openSessionForm = () =>
+  openForm({
+    title: 'Start attendance session', submitLabel: 'Start session',
+    description: 'You get a code to tell the members. It works until you end the session.',
+    fields: [
+      { name: 'title', label: 'What is it for?', hint: 'For example, weekly meeting' },
+      { name: 'members', label: 'Who should attend', type: 'checks', options: studentOptions(), optional: true, hint: 'Leave empty for all member students' },
+    ],
+    onSubmit: ({ title, members }) => {
+      const ids: string[] = members.length ? members : store.get().students.map((s) => s.id)
+      store.add('sessions', { title, date: today(), startedAt: new Date().toISOString(), code: newCode(), members: ids.map((studentId) => ({ studentId, status: 'Pending' })) })
+      toast.success('Session started. Tell members the code.')
+    },
+  })
+
+/** Replaces the code of a running session. The earlier code stops working. */
+export const renewCode = (s: AttendanceSession) => store.update('sessions', s.id, { code: newCode() })
+
+/** Ends the session. Members who did not mark their attendance are marked absent. */
+export const endSession = (s: AttendanceSession) =>
+  store.update('sessions', s.id, (x) => ({ code: '', members: x.members.map((m) => (m.status === 'Pending' ? { ...m, status: 'Absent' } : m)) }))
+
+export const setStatus = (id: string, studentId: string, status: 'Present' | 'Absent') =>
+  store.update('sessions', id, (x) => ({ members: x.members.map((m) => (m.studentId === studentId ? { ...m, status } : m)) }))
+
+/** Marks the student present and returns the session, or says what is wrong. */
+function markPresent(student: Student, code: string, collegeId: string): { session: AttendanceSession } | { error: string } {
+  const session = store.get().sessions.find((s) => s.code && s.code === clean(code))
+  if (!session) return { error: 'No open attendance session has this code. Check it with the Faculty Advisor.' }
   if (clean(collegeId) !== clean(student.enrollment)) return { error: 'This is not your college ID. You can only mark your own attendance.' }
-  if (!activity.participants.some((p) => p.studentId === student.id)) return { error: `You are not registered for ${activity.title}. Ask the Faculty Advisor to register you.` }
-  store.update('activities', activity.id, (a) => ({ participants: a.participants.map((p) => (p.studentId === student.id ? { ...p, attendance: 'Present' } : p)) }))
-  return { activity }
+  if (!session.members.some((m) => m.studentId === student.id)) return { error: `You are not on the list for ${session.title}. Ask the Faculty Advisor.` }
+  setStatus(session.id, student.id, 'Present')
+  return { session }
 }
 
 export function openAttendanceForm(student: Student, values: { code: string; collegeId: string } = { code: '', collegeId: student.enrollment }) {
   openForm({
-    title: 'Mark my attendance', description: 'The Faculty Advisor gives you the session code at the activity.', submitLabel: 'Mark me present', values,
+    title: 'Mark my attendance', description: 'The Faculty Advisor tells you the session code.', submitLabel: 'Mark me present', values,
     fields: [
       { name: 'code', label: 'Session code', half: true },
       { name: 'collegeId', label: 'College ID', half: true },
     ],
     onSubmit: ({ code, collegeId }) => {
       const result = markPresent(student, code, collegeId)
-      if ('activity' in result) return toast.success(`You are marked present for ${result.activity.title}`)
+      if ('session' in result) return toast.success(`You are marked present for ${result.session.title}`)
       toast.error(result.error)
       openAttendanceForm(student, { code, collegeId })
     },

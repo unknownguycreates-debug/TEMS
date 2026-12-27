@@ -16,6 +16,7 @@ const Achievements = lazy(() => import('@/pages/achievements'))
 const Activities = lazy(() => import('@/pages/activities'))
 const ActivityDetails = lazy(() => import('@/pages/activities/activity-details'))
 const Attendance = lazy(() => import('@/pages/attendance'))
+const SessionDetails = lazy(() => import('@/pages/attendance/session-details'))
 const Calendar = lazy(() => import('@/pages/calendar'))
 const Reminders = lazy(() => import('@/pages/reminders'))
 const Messages = lazy(() => import('@/pages/messages'))
@@ -43,8 +44,8 @@ const router = createBrowserRouter([
       { path: 'activities', element: <Activities /> },
       { path: 'activities/:id', element: <ActivityDetails /> },
       { path: 'attendance', element: <Attendance /> },
-      { path: 'attendance/activities', element: <ManagersOnly to="/attendance"><Attendance view="activities" /></ManagersOnly> },
       { path: 'attendance/members', element: <ManagersOnly to="/attendance"><Attendance view="members" /></ManagersOnly> },
+      { path: 'attendance/:id', element: <ManagersOnly to="/attendance"><SessionDetails /></ManagersOnly> },
       { path: 'calendar/:view?', element: <Calendar /> },
       { path: 'reminders', element: <Reminders /> },
       { path: 'tasks', element: <Tasks /> },
