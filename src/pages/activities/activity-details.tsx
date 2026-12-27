@@ -2,7 +2,6 @@ import { Check, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Facts, PageHeader, Panel } from '@/components/common/blocks'
-import { AttendanceSession } from '@/components/common/attendance-session'
 import { AttendeePanel, FeedbackPanel } from '@/components/common/activity-feedback'
 import { DataTable } from '@/components/common/data-table'
 import { confirmAction, openForm } from '@/components/common/dialogs'
@@ -84,6 +83,7 @@ export default function ActivityDetails() {
             {manage && a.status === 'Proposed' && <>{a.proposedBy && <Button variant="outline" asChild><Link to={`/messages/${a.proposedBy}?about=${encodeURIComponent(`/activities/${a.id}`)}`}>Message proposer</Link></Button>}<Button variant="outline" onClick={() => sendBack(a)}>Send back</Button><Button onClick={() => approve(a)}>Approve activity</Button></>}
             {mayRevise && <><Button variant="outline" onClick={remove}>Withdraw</Button><Button onClick={() => openActivityForm({ activity: a, proposedBy: user.id })}>{a.status === 'Returned' ? 'Edit and resubmit' : 'Edit proposal'}</Button></>}
             {manage && a.status === 'Approved' && !isUpcomingAfterToday(a.date) && <Button onClick={() => complete(a)}>Mark as conducted</Button>}
+            {manage && a.status === 'Approved' && !isUpcomingAfterToday(a.date) && <Button variant="outline" asChild><Link to="/attendance">Take attendance</Link></Button>}
             {canRemind && <Button variant="outline" onClick={() => openReminderForm(user.name, undefined, { audience: `activity:${a.id}`, title: a.title, body: `${fmtDate(a.date)}, ${fmtTime(a.time)}. ${a.venue || 'Venue to be announced'}.` })}>Set reminder</Button>}
             {manage && <><Button variant="outline" size="icon" aria-label="Edit activity" onClick={() => openActivityForm({ activity: a })}><Pencil /></Button><Button variant="outline" size="icon" aria-label="Delete activity" onClick={remove}><Trash2 /></Button></>}
           </>
@@ -102,7 +102,6 @@ export default function ActivityDetails() {
             </Panel>
           )}
           {manage && a.status === 'Completed' && <FeedbackPanel activity={a} />}
-          {manage && a.status === 'Approved' && !isUpcomingAfterToday(a.date) && <AttendanceSession activity={a} />}
           <Participants a={a} user={user} />
           {manage && <Budget a={a} />}
         </div>

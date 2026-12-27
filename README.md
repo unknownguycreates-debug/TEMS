@@ -35,7 +35,7 @@ Profiles with photos, GitHub and LinkedIn links, positions and responsibilities,
 
 ## Attendance by session code
 
-On the day of an activity, the Faculty Advisor starts an attendance session on its page and tells members the code. Registered members press Mark attendance in their own login and enter the code with their college ID. Ending the session marks everyone else absent.
+On the day of an activity, the Faculty Advisor starts a session on the Attendance page and tells members the code. Registered members open Attendance in their own login and enter the code with their college ID. Ending the session marks everyone else absent. The page also keeps past records, by activity and by member, and each member sees their own.
 
 ## Tasks and sprints
 
