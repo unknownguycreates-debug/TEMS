@@ -90,6 +90,8 @@ function Conversation({ student }: { student: Student }) {
       .filter((a) => a.status !== 'Returned' || a.proposedBy === student.id)
       .filter((a) => a.status !== 'Completed' || a.conductedBy.includes(student.id) || a.participants.some((p) => p.studentId === student.id))
       .map((a) => ({ label: a.title, to: `/activities/${a.id}` })),
+    ...db.tasks.filter((t) => t.studentId === student.id).map((t) => ({ label: t.title, to: `/tasks/${t.id}` })),
+    ...db.opportunities.filter((o) => o.status === 'Verified').map((o) => ({ label: o.title, to: `/locker/${o.id}` })),
     ...db.achievements.filter((a) => a.studentId === student.id).map((a) => ({ label: a.title, to: `/members/${student.id}#${a.id}` })),
   ]
   const link = records.find((r) => r.to === linked)
@@ -142,7 +144,7 @@ function Conversation({ student }: { student: Student }) {
         <Textarea aria-label="Message" placeholder="Write a message" rows={2} maxLength={1000} className="max-h-32 min-h-16 resize-none" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKeyDown} />
         <div className="mt-2 flex items-center justify-between gap-2">
           <Select value={linked} onValueChange={attach}>
-            <SelectTrigger aria-label="Link an activity or achievement" className="h-9"><Link2 className="size-4" aria-hidden />Link a record</SelectTrigger>
+            <SelectTrigger aria-label="Link a record" className="h-9"><Link2 className="size-4" aria-hidden />Link a record</SelectTrigger>
             <SelectContent className="max-w-[calc(100vw-2rem)]">{records.map((r) => <SelectItem key={r.to} value={r.to}>{r.label}</SelectItem>)}</SelectContent>
           </Select>
           <Button type="submit" disabled={!draft.trim()}><Send />Send</Button>

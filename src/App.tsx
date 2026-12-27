@@ -1,7 +1,8 @@
 import { lazy } from 'react'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import { DialogHost } from '@/components/common/dialogs'
-import { AppLayout } from '@/components/layout/app-layout'
+import { EmailHost } from '@/components/common/email-dialog'
+import { AppLayout, ManagersOnly } from '@/components/layout/app-layout'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import Login from '@/pages/login'
@@ -17,6 +18,10 @@ const ActivityDetails = lazy(() => import('@/pages/activities/activity-details')
 const Calendar = lazy(() => import('@/pages/calendar'))
 const Reminders = lazy(() => import('@/pages/reminders'))
 const Messages = lazy(() => import('@/pages/messages'))
+const Tasks = lazy(() => import('@/pages/tasks'))
+const TaskDetails = lazy(() => import('@/pages/tasks/task-details'))
+const Locker = lazy(() => import('@/pages/locker'))
+const OpportunityDetails = lazy(() => import('@/pages/locker/opportunity-details'))
 const FundingPage = lazy(() => import('@/pages/funding'))
 const FundingDetails = lazy(() => import('@/pages/funding/funding-details'))
 
@@ -38,6 +43,13 @@ const router = createBrowserRouter([
       { path: 'activities/:id', element: <ActivityDetails /> },
       { path: 'calendar/:view?', element: <Calendar /> },
       { path: 'reminders', element: <Reminders /> },
+      { path: 'tasks', element: <Tasks /> },
+      { path: 'tasks/progress', element: <ManagersOnly to="/tasks"><Tasks view="progress" /></ManagersOnly> },
+      { path: 'tasks/emails', element: <ManagersOnly to="/tasks"><Tasks view="emails" /></ManagersOnly> },
+      { path: 'tasks/:id', element: <TaskDetails /> },
+      { path: 'locker', element: <Locker /> },
+      { path: 'locker/resources', element: <Locker view="resources" /> },
+      { path: 'locker/:id', element: <OpportunityDetails /> },
       { path: 'messages/:id?', element: <Messages /> },
       { path: 'funding', element: <FundingPage /> },
       { path: 'funding/budgets', element: <FundingPage view="budgets" /> },
@@ -52,6 +64,7 @@ export default function App() {
     <TooltipProvider delayDuration={200}>
       <RouterProvider router={router} />
       <DialogHost />
+      <EmailHost />
       <Toaster position="bottom-right" />
     </TooltipProvider>
   )

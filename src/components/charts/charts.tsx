@@ -5,7 +5,7 @@ export interface Series {
   label: string
   color?: string
 }
-type Row = Record<string, string | number>
+type Row = Record<string, string | number | undefined>
 
 export const CHART_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)']
 const TICK = { fill: 'var(--muted-foreground)', fontSize: 12 }
@@ -97,6 +97,7 @@ export function RankedBars({ data, x, series, label, height, format }: Cartesian
 export function TrendLine({ data, x, series, label, height = 220 }: CartesianProps) {
   return (
     <figure className="relative" aria-label={label}>
+      {series.length > 1 && <Legend items={series.map((s, i) => ({ label: s.label, color: colorOf(s, i) }))} />}
       <div aria-hidden style={{ height }}>
         <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 480, height }}>
           <LineChart data={data} margin={{ top: 16, right: 24, bottom: 0, left: -20 }}>

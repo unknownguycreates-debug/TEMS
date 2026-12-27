@@ -4,8 +4,11 @@ import { PageHeader, Panel, PanelLink, RowList, StatStrip } from '@/components/c
 import { StatusBadge } from '@/components/common/status-badge'
 import { Button } from '@/components/ui/button'
 import { fmtShort, fmtTime, isUpcoming, relativeDay, useAcademicYear } from '@/lib/dates'
+import { isEligible } from '@/lib/eligibility'
 import { recordOf } from '@/lib/metrics'
+import { isOpen } from '@/lib/opportunities'
 import { openAchievementForm } from '@/lib/record-forms'
+import { isOverdue } from '@/lib/tasks'
 import { comingUp } from '@/lib/upcoming'
 import { useDB, useNotifications, useUpcomingReminders } from '@/store/store'
 import type { Student } from '@/types'
@@ -19,10 +22,12 @@ export default function StudentDashboard({ me }: { me: Student }) {
   const record = recordOf(me.id, db, inYear)
   const open = db.activities.filter((a) => a.status === 'Approved' && isUpcoming(a.date)).sort((a, b) => a.date.localeCompare(b.date))
   const achievements = db.achievements.filter((a) => a.studentId === me.id).sort((a, b) => b.date.localeCompare(a.date))
+  const tasks = db.tasks.filter((t) => t.studentId === me.id && t.status !== 'Done').sort((a, b) => a.due.localeCompare(b.due))
+  const opportunities = db.opportunities.filter((o) => isOpen(o) && isEligible(o, me) && !o.applicants.some((a) => a.studentId === me.id))
   const unread = items.filter((n) => !isRead(n))
   return (
     <div className="grid grid-cols-1 gap-6">
-      <PageHeader title={`Hello, ${me.name.split(' ')[0]}`} description="Your activities, achievements and reminders in one place." actions={<Button onClick={() => openAchievementForm(me.id)}><Award />Add achievement</Button>} />
+      <PageHeader title={`Hello, ${me.name.split(' ')[0]}`} description="Your tasks, activities and opportunities in one place." actions={<Button onClick={() => openAchievementForm(me.id)}><Award />Add achievement</Button>} />
       {!me.photo && (
         <div className="bg-secondary flex flex-wrap items-center justify-between gap-3 rounded-lg px-5 py-3.5">
           <p><strong>Your profile has no photo yet.</strong> Add a formal portrait so members can recognise you.</p>
@@ -30,6 +35,14 @@ export default function StudentDashboard({ me }: { me: Student }) {
         </div>
       )}
       <StatStrip stats={[{ label: 'Activities conducted', value: record.conducted, to: '/activities' }, { label: 'Activities attended', value: record.attended, to: '/activities' }, { label: 'Verified achievements', value: record.achievements, to: '/achievements' }, { label: 'Unread notifications', value: unread.length, to: '/reminders' }]} />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+        <Panel title="My tasks" action={<PanelLink to="/tasks">Open board</PanelLink>} className="lg:col-span-3" flush>
+          <RowList rows={tasks.slice(0, 5)} empty="No open tasks." render={(t) => ({ to: `/tasks/${t.id}`, title: t.title, detail: `Due ${fmtShort(t.due)}, ${relativeDay(t.due).toLowerCase()}`, aside: <StatusBadge status={isOverdue(t) ? 'Overdue' : t.status} /> })} />
+        </Panel>
+        <Panel title="Opportunities for you" action={<PanelLink to="/locker">Open locker</PanelLink>} className="lg:col-span-2" flush>
+          <RowList rows={opportunities.slice(0, 5)} empty="Nothing new to apply for." render={(o) => ({ to: `/locker/${o.id}`, title: o.title, detail: o.provider, aside: <span className="text-muted-foreground text-[13px]">{o.deadline ? relativeDay(o.deadline) : 'Open'}</span> })} />
+        </Panel>
+      </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <Panel title="Activities you can join" action={<PanelLink to="/activities">All activities</PanelLink>} className="lg:col-span-3" flush>
           <RowList rows={open.slice(0, 5)} empty="No open activities right now." render={(a) => ({ to: `/activities/${a.id}`, title: a.title, detail: `${fmtShort(a.date)}, ${fmtTime(a.time)}. ${a.venue || 'Venue to be announced'}`, aside: a.participants.some((p) => p.studentId === me.id) ? <span className="text-success text-[13px] font-medium">Registered</span> : a.conductedBy.includes(me.id) ? <span className="text-primary text-[13px] font-medium">You conduct this</span> : undefined })} />

@@ -25,6 +25,8 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
     { heading: 'Pages', rows: allNavItems(user).map((n) => ({ id: n.to, title: n.label, to: n.to })) },
     { heading: 'Members', rows: db.students.map((s) => ({ id: s.id, title: s.name, detail: s.department, to: `/members/${s.id}` })) },
     { heading: 'Activities', rows: db.activities.filter((a) => a.status !== 'Returned').map((a) => ({ id: a.id, title: a.title, detail: fmtDate(a.date), to: `/activities/${a.id}` })) },
+    { heading: 'Tasks', rows: db.tasks.filter((t) => user.manages || t.studentId === user.id).map((t) => ({ id: t.id, title: t.title, detail: t.status, to: `/tasks/${t.id}` })) },
+    { heading: 'Opportunities', rows: db.opportunities.filter((o) => user.manages || o.status === 'Verified').map((o) => ({ id: o.id, title: o.title, detail: o.provider, to: `/locker/${o.id}` })) },
     { heading: 'Funding', rows: db.funding.map((f) => ({ id: f.id, title: f.title, detail: f.provider, to: `/funding/${f.id}` })) },
   ]
   return (

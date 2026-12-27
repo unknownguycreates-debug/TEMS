@@ -7,12 +7,13 @@ import { MessagesPanel } from '@/components/common/messages-panel'
 import { ReportDialog, savePdf } from '@/components/common/report-dialog'
 import { StatusBadge } from '@/components/common/status-badge'
 import { Button } from '@/components/ui/button'
-import { fmtShort, relativeDay, useAcademicYear } from '@/lib/dates'
+import { fmtShort, relativeDay, today, useAcademicYear } from '@/lib/dates'
 import type { ReportData } from '@/lib/export'
 import { inr, inrShort, pct, plural } from '@/lib/format'
 import { achievementsByType, activitiesByMonth, recordOf, used, yearSummary } from '@/lib/metrics'
 import { openActivityForm } from '@/lib/record-forms'
 import { buildReports } from '@/lib/reports'
+import { currentSprint, donePoints, isOverdue, pointsOf, TASK_STATUSES } from '@/lib/tasks'
 import { comingUp } from '@/lib/upcoming'
 import { useDB, useStudentLookup } from '@/store/store'
 
@@ -29,6 +30,13 @@ export default function FacultyDashboard() {
     ...db.achievements.filter((a) => a.status === 'Pending').map((a) => ({ id: a.id, title: a.title, detail: `Achievement by ${name(a.studentId)}`, to: '/achievements', status: 'Pending' })),
     ...db.funding.filter((f) => f.status === 'Applied').map((f) => ({ id: f.id, title: f.title, detail: `Funding of ${inr(f.amount)}`, to: `/funding/${f.id}`, status: 'Applied' })),
   ]
+  waiting.push(
+    ...db.tasks.filter((t) => t.status === 'In review').map((t) => ({ id: t.id, title: t.title, detail: `Proof from ${name(t.studentId)}`, to: `/tasks/${t.id}`, status: 'In review' })),
+    ...db.opportunities.filter((o) => o.status === 'To verify').map((o) => ({ id: o.id, title: o.title, detail: `Opportunity from ${o.provider}`, to: `/locker/${o.id}`, status: 'To verify' })),
+  )
+  const sprint = currentSprint(db.sprints)
+  const sprintTasks = db.tasks.filter((t) => t.sprintId === sprint?.id)
+  const late = db.tasks.filter(isOverdue).sort((a, b) => a.due.localeCompare(b.due))
   const active = db.students.map((s) => { const r = recordOf(s.id, db, inYear); return { name: s.name, total: r.conducted + r.attended + r.achievements } }).sort((a, b) => b.total - a.total).slice(0, 6)
   return (
     <div className="grid grid-cols-1 gap-6">
@@ -52,6 +60,19 @@ export default function FacultyDashboard() {
         <MessagesPanel className="lg:col-span-2" />
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Panel title="Current sprint" action={<PanelLink to="/tasks">Open board</PanelLink>}>
+          {sprint ? (
+            <>
+              <p className="font-medium">{sprint.name}</p>
+              <p className="text-muted-foreground">{sprint.start > today() ? `Starts ${fmtShort(sprint.start)}` : `Ends ${fmtShort(sprint.end)}, ${relativeDay(sprint.end).toLowerCase()}`}</p>
+              <Meter className="mt-3" label="Story points done" value={pct(donePoints(sprintTasks), pointsOf(sprintTasks))} />
+              <dl className="mt-4 grid grid-cols-4 gap-2">{TASK_STATUSES.map((s) => <div key={s}><dt className="text-muted-foreground text-[13px]">{s}</dt><dd className="text-lg font-semibold">{sprintTasks.filter((t) => t.status === s).length}</dd></div>)}</dl>
+            </>
+          ) : <p className="text-muted-foreground">No sprint yet.</p>}
+        </Panel>
+        <Panel title="Overdue tasks" action={<PanelLink to="/tasks/progress">Student progress</PanelLink>} flush>
+          <RowList rows={late.slice(0, 4)} empty="Nobody is late." render={(t) => ({ to: `/tasks/${t.id}`, title: t.title, detail: name(t.studentId), aside: <span className="text-destructive text-[13px] font-semibold">{relativeDay(t.due)}</span> })} />
+        </Panel>
         <Panel title="Activities by month" description={`Conducted and still planned, ${label}`}>
           <Columns stacked data={activitiesByMonth(y.activities, ay)} x="month" series={[{ key: 'conducted', label: 'Conducted' }, { key: 'planned', label: 'Planned', color: 'var(--chart-muted)' }]} label="Activities by month" />
         </Panel>

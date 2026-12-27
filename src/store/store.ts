@@ -4,7 +4,9 @@ import { toast } from 'sonner'
 import { createSeed } from '@/data/seed'
 import { FACULTY_LABEL, STUDENT_LABEL } from '@/lib/constants'
 import { fmtDate, fmtTime, isUpcoming, today, toISO } from '@/lib/dates'
+import { clearFiles } from '@/lib/files'
 import { uid } from '@/lib/format'
+import { isEligible } from '@/lib/eligibility'
 import { latestMessages, unreadFor } from '@/lib/messages'
 import type { Collection, Database, Notification, Reminder, Session, Stakeholder, Student } from '@/types'
 
@@ -33,8 +35,8 @@ const write = (key: string, value: unknown) => {
 
 /** Fills in fields added since this browser last saved its data, and drops the made-up phone numbers of older sample data so WhatsApp never opens a stranger's chat. */
 const upgrade = (saved: Database): Database => ({
+  ...createSeed(), // Whole areas added later start with their sample records.
   ...saved,
-  messages: saved.messages ?? [],
   students: saved.students.map((s) => (/^\+91 90000 1[01]\d{3}$/.test(s.phone) ? { ...s, phone: '' } : s)),
   positions: saved.positions.map((p) => ({ ...p, history: p.history ?? [] })),
   activities: saved.activities.map((a) => ({
@@ -117,6 +119,7 @@ export const store = {
   },
   reset() {
     commit(createSeed())
+    clearFiles().catch(() => undefined) // The records that used them are gone, so a leftover file is harmless.
   },
 }
 
@@ -169,8 +172,9 @@ export function useCurrentUser(): CurrentUser {
   }, [current, students, staff, positions])
 }
 
-const isFor = (audience: string, user: CurrentUser, { activities }: Database) =>
+const isFor = (audience: string, user: CurrentUser, { activities, opportunities }: Database) =>
   audience === 'all' || audience === user.stakeholder || audience === user.id ||
+  (audience.startsWith('opportunity:') && !!user.student && opportunities.some((o) => o.id === audience.slice(12) && isEligible(o, user.student!))) ||
   (audience.startsWith('activity:') && !!activities.find((a) => a.id === audience.slice(9))?.participants.some((p) => p.studentId === user.id))
 
 /** Members registered for an approved activity are reminded the day before. Nobody has to set this up. */

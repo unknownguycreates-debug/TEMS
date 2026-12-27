@@ -1,10 +1,11 @@
 import { Mail, MessageCircle } from 'lucide-react'
+import { openEmail } from '@/components/common/email-dialog'
 import { Button } from '@/components/ui/button'
 import { whatsAppNumber } from '@/lib/messages'
 import { openStudentForm } from '@/lib/record-forms'
 import type { Student } from '@/types'
 
-/** Opens WhatsApp or the mail app with the student's own details. Nothing is sent until the Faculty Advisor presses send there. */
+/** WhatsApp opens with the student's number, email with a choice of templates. Nothing is sent until the Faculty Advisor presses send in that app. */
 export function ContactButtons({ student: s, draft = '' }: { student: Student; draft?: string }) {
   const number = whatsAppNumber(s.phone)
   const text = draft.trim()
@@ -15,7 +16,7 @@ export function ContactButtons({ student: s, draft = '' }: { student: Student; d
       ) : (
         <Button variant="outline" size="sm" onClick={() => openStudentForm(s)}><MessageCircle />Add phone for WhatsApp</Button>
       )}
-      {s.email && <Button variant="outline" size="sm" asChild><a href={`mailto:${encodeURIComponent(s.email).replace('%40', '@')}?subject=${encodeURIComponent('IEEE student branch')}${text ? `&body=${encodeURIComponent(text)}` : ''}`}><Mail />Email</a></Button>}
+      <Button variant="outline" size="sm" onClick={() => openEmail({ to: [s.id], text })}><Mail />Email</Button>
     </div>
   )
 }

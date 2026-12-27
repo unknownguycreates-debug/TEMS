@@ -23,7 +23,7 @@ export default function FundingPage({ view = 'funding' }: { view?: 'funding' | '
   const budgeted = y.activities.filter((a) => a.budget.length)
   return (
     <div className="grid grid-cols-1 gap-6">
-      <PageHeader title="Funding" description="Grants, sponsors and institute funds, and how the money is spent on activities." actions={manage && <Button onClick={() => openFundingForm()}><Plus />Add funding</Button>} />
+      <PageHeader title="Funding" description="Money for the branch itself: grants, sponsors and institute funds, and how it is spent on activities." actions={manage && <Button onClick={() => openFundingForm()}><Plus />Add funding</Button>} />
       <StatStrip stats={[{ label: 'Open to apply', value: y.funding.filter((f) => f.status === 'Open' && isUpcoming(f.deadline)).length }, { label: 'Received', value: inrShort(y.received) }, { label: 'Used', value: inrShort(y.used), note: `${pct(y.used, y.received)}% of received` }, { label: 'Activity budgets', value: inrShort(sum(budgeted, planned)), note: `${inrShort(sum(budgeted, spent))} spent` }]} />
       <RouteTabs label="Funding views" tabs={[{ to: '/funding', label: 'Grants and sponsors', end: true }, { to: '/funding/budgets', label: 'Activity budgets' }]} />
       {view === 'funding' ? (

@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { PartnerLogos } from '@/components/layout/brand'
 import { CommandSearch } from '@/components/layout/command-search'
@@ -7,7 +7,7 @@ import { Topbar } from '@/components/layout/topbar'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
-import { useSession } from '@/store/store'
+import { useCurrentUser, useSession } from '@/store/store'
 
 function PageSkeleton() {
   return (
@@ -65,3 +65,6 @@ export function AppLayout() {
     </div>
   )
 }
+
+/** Views that only the Faculty Advisor uses. Member students go to the page they do use. */
+export const ManagersOnly = ({ to, children }: { to: string; children: ReactNode }) => (useCurrentUser().manages ? children : <Navigate to={to} replace />)

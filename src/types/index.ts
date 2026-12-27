@@ -9,6 +9,8 @@ export interface Entity {
 }
 
 export interface FileRef {
+  /** Key of the stored file. Sample records have none. */
+  id?: string
   name: string
   size: number
 }
@@ -105,7 +107,7 @@ export interface AcademicDate extends Entity {
   end: ISODate | ''
 }
 
-/** "all", a stakeholder, one student id, or "activity:<id>" for the members registered for it. */
+/** "all", a stakeholder, one student id, "activity:<id>" for the members registered for it, or "opportunity:<id>" for the members who can apply. */
 export type Audience = string
 
 export interface Reminder extends Entity {
@@ -152,6 +154,71 @@ export interface Funding extends Entity {
   spending: { id: string; date: ISODate; head: string; amount: number }[]
 }
 
+/** A fixed stretch of work, usually two weeks. */
+export interface Sprint extends Entity {
+  name: string
+  goal: string
+  start: ISODate
+  end: ISODate
+}
+
+export type TaskStatus = 'To do' | 'In progress' | 'In review' | 'Done'
+
+export interface Task extends Entity {
+  sprintId: string
+  studentId: string
+  title: string
+  description: string
+  proofNeeded: string
+  due: ISODate
+  priority: 'High' | 'Medium' | 'Low'
+  points: number
+  status: TaskStatus
+  proof: { files: FileRef[]; link: string; note: string; date: ISODate } | null
+  /** Why the proof was sent back. */
+  remark: string
+  doneOn: ISODate | ''
+}
+
+export interface Applicant {
+  studentId: string
+  date: ISODate
+  statement: string
+  files: FileRef[]
+  status: 'Applied' | 'Shortlisted' | 'Selected' | 'Not selected'
+}
+
+/** A grant, scholarship or similar for students. Members see it only once it is verified. */
+export interface Opportunity extends Entity {
+  title: string
+  provider: string
+  type: string
+  description: string
+  amount: string
+  /** Empty when there is no fixed last date. */
+  deadline: ISODate | ''
+  link: string
+  applyOn: 'Portal' | 'Official site'
+  /** Empty means all departments. */
+  departments: string[]
+  minYear: number
+  documents: string
+  status: 'To verify' | 'Verified' | 'Declined' | 'Closed'
+  /** Student id, or empty when the Faculty Advisor added it. */
+  suggestedBy: string
+  remark: string
+  applicants: Applicant[]
+}
+
+export interface Resource extends Entity {
+  title: string
+  category: string
+  description: string
+  link: string
+  files: FileRef[]
+  date: ISODate
+}
+
 export interface Database {
   staff: Staff[]
   students: Student[]
@@ -163,6 +230,10 @@ export interface Database {
   notifications: Notification[]
   funding: Funding[]
   messages: Message[]
+  sprints: Sprint[]
+  tasks: Task[]
+  opportunities: Opportunity[]
+  resources: Resource[]
 }
 
 export type Collection = keyof Database

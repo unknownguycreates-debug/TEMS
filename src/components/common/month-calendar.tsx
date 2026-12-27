@@ -19,7 +19,7 @@ export interface CalendarItem {
 const STYLE: Record<CalendarKind, { label: string; chip: string; dot: string }> = {
   activity: { label: 'Activities', chip: 'bg-primary text-primary-foreground hover:bg-primary/90', dot: 'bg-primary' },
   academic: { label: 'College dates', chip: 'bg-success-soft text-success hover:bg-success-soft/70', dot: 'bg-chart-3' },
-  funding: { label: 'Funding deadlines', chip: 'bg-warning-soft text-warning hover:bg-warning-soft/70', dot: 'bg-chart-2' },
+  funding: { label: 'Deadlines', chip: 'bg-warning-soft text-warning hover:bg-warning-soft/70', dot: 'bg-chart-2' },
 }
 
 /** Month and week calendar, with a day list on phones. */

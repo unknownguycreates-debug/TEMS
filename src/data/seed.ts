@@ -1,6 +1,6 @@
 import { DEPARTMENTS } from '@/lib/constants'
 import { fromToday } from '@/lib/dates'
-import type { AcademicDate, AcademicKind, Achievement, AchievementType, Activity, Database, FileRef, Funding, Message, Notification, Reminder, Stakeholder, Student } from '@/types'
+import type { AcademicDate, AcademicKind, Achievement, AchievementType, Activity, Database, FileRef, Funding, Message, Notification, Opportunity, Reminder, Resource, Sprint, Stakeholder, Student, Task, TaskStatus } from '@/types'
 
 /**
  * Sample data only. People, IDs, links and amounts are fictional.
@@ -176,6 +176,60 @@ const message = (id: string, studentId: string, from: Stakeholder, hoursAgo: num
   id, studentId, from, body, read, link, date: new Date(Date.now() - hoursAgo * 36e5).toISOString(),
 })
 
+const sprints: Sprint[] = [
+  { id: 'p1', name: 'Hackathon preparation', goal: 'Have the venue, sponsors, judges and publicity ready before registrations close.', start: d(-6), end: d(8) },
+  { id: 'p2', name: 'Hackathon week', goal: 'Run the event smoothly and publish the results.', start: d(9), end: d(22) },
+]
+const task = (id: string, studentId: string, title: string, points: number, due: number, status: TaskStatus, description: string, proofNeeded: string, more: Partial<Task> = {}): Task => ({
+  id, sprintId: 'p1', studentId, title, points, due: d(due), status, description, proofNeeded, priority: 'Medium', proof: null, remark: '', doneOn: '', ...more,
+})
+const proof = (day: number, note: string, files: FileRef[]) => ({ files, note, link: '', date: d(day) })
+const tasks: Task[] = [
+  task('t1', 's6', 'Write the hackathon rulebook', 3, 3, 'In progress', 'Cover team size, timing, allowed tools, judging and conduct. Keep it to two pages.', 'The rulebook as a PDF', { priority: 'High', remark: 'Add the rule on using earlier project code.', proof: proof(-1, 'First version, ready for your comments.', [file('hackathon-rulebook-v1.pdf', 340)]) }),
+  task('t2', 's6', 'Collect posters from the print shop', 1, -2, 'To do', 'Pick up 20 posters and hand them to the publicity team.', 'A photo of the printed posters'),
+  task('t3', 's4', 'Finish the sponsor deck', 5, 1, 'In review', 'Update the budget page, the audience numbers and the sponsor benefits.', 'The final deck as a PDF', { priority: 'High', proof: proof(0, 'The budget page now matches the approved amounts.', [file('sponsor-deck-final.pdf', 2140)]) }),
+  task('t4', 's5', 'Set up the team registration form', 3, -3, 'Done', 'One form per team, with member names, college IDs and the problem they chose.', 'A link to the form', { doneOn: d(-3), proof: { files: [], link: 'https://forms.example.com/hackathon', note: '', date: d(-4) } }),
+  task('t5', 's3', 'Book the computing lab', 2, -4, 'Done', 'Reserve Block B for the full 24 hours, including power and network support.', 'The signed booking letter', { priority: 'High', doneOn: d(-4), proof: proof(-5, '', [file('lab-booking-letter.pdf', 190)]) }),
+  task('t6', 's2', 'Confirm three judges', 5, 5, 'In progress', 'Two from industry and one from the faculty. Share the timing and the scoring sheet.', 'Confirmation emails from all three', { priority: 'High' }),
+  task('t7', 's8', 'Prepare the scoring sheet', 2, 4, 'To do', 'Score each team on usefulness, technical work and presentation.', 'The sheet as a file'),
+  task('t8', 's12', 'Arrange meals for 80 people', 3, -1, 'In progress', 'Get two quotations, and check vegetarian and Jain options.', 'Both quotations', { priority: 'High' }),
+  task('t9', 's9', 'Plan the volunteer shifts', 2, 6, 'To do', 'Four shifts of six hours, with at least five volunteers in each.', 'The shift plan'),
+  task('t10', 's1', 'Write the opening address', 1, 12, 'To do', 'Two minutes, with the schedule and a word of thanks to the sponsors.', 'The text', { sprintId: 'p2', priority: 'Low' }),
+  task('t11', 's5', 'Publish the results page', 3, 18, 'To do', 'Winners, project names and one photo of each team.', 'A link to the page', { sprintId: 'p2' }),
+]
+
+const opportunity = (o: Pick<Opportunity, 'id' | 'title' | 'provider' | 'type' | 'description' | 'link' | 'status'> & Partial<Opportunity>): Opportunity => ({
+  amount: '', deadline: '', applyOn: 'Portal', departments: [], minYear: 1, documents: '', suggestedBy: '', remark: '', applicants: [], ...o,
+})
+const opportunities: Opportunity[] = [
+  opportunity({
+    id: 'o1', title: 'Student Conference Travel Support (sample)', provider: 'IEEE society (sample)', type: 'Travel grant', amount: 'Up to ₹40,000', deadline: d(18), minYear: 2, documents: 'Accepted paper or poster', status: 'Verified', link: 'https://students.ieee.org/student-opportunities/',
+    description: 'Helps a student who has an accepted paper or poster pay for travel and registration.',
+    applicants: [
+      { studentId: 's3', date: d(-3), statement: 'My paper on campus energy use was accepted for a student conference in February. I would present it and share what I learn with the branch.', files: [file('acceptance-letter.pdf', 220)], status: 'Shortlisted' },
+      { studentId: 's12', date: d(-1), statement: 'I have a poster on fault detection in small motors, and this would be my first conference.', files: [file('poster-abstract.pdf', 310)], status: 'Applied' },
+    ],
+  }),
+  opportunity({
+    id: 'o2', title: 'Final Year Project Fund (sample)', provider: 'IEEE programme (sample)', type: 'Grant', amount: '₹25,000 for each project', deadline: d(25), minYear: 4, documents: 'Project proposal', status: 'Verified', link: 'https://students.ieee.org/student-opportunities/',
+    description: 'Covers components and testing for final year projects that solve a local problem.',
+  }),
+  opportunity({
+    id: 'o3', title: '2026 TEMS SBC Spark Grant', provider: 'IEEE Technology and Engineering Management Society', type: 'Grant', amount: 'Up to USD 100', applyOn: 'Official site', status: 'To verify', link: 'https://www.ieee-tems.org/2026-tems-sbc-spark-grant/',
+    description: 'For new TEMS student branch chapters formed in 2026. A chapter officer applies, and the money is paid back after the activity report. Check the official page for the current terms before verifying.',
+  }),
+  opportunity({
+    id: 'o4', title: 'Campus Innovation Contest (sample)', provider: 'Sample organiser', type: 'Competition', amount: 'Prizes worth ₹50,000', deadline: d(30), status: 'To verify', suggestedBy: 's6', link: 'https://contest.example.com',
+    description: 'Teams of three present a working idea for a safer campus.',
+  }),
+]
+const resources: Resource[] = [
+  { id: 'v1', title: 'IEEE student opportunities', category: 'Website', description: 'The official IEEE list of student grants, scholarships, awards and competitions.', link: 'https://students.ieee.org/student-opportunities/', files: [], date: d(-20) },
+  { id: 'v2', title: 'Activity report format', category: 'Template', description: 'Use this format for the report after every activity.', link: '', files: [file('activity-report-format.docx', 48)], date: d(-34) },
+  { id: 'v3', title: 'How to write a grant application', category: 'Guide', description: 'What reviewers look for, with a checklist to use before you apply.', link: '', files: [file('grant-application-guide.pdf', 620)], date: d(-52) },
+  { id: 'v4', title: 'Branch annual report, last year', category: 'Report', description: 'Activities, members and funding of the last academic year.', link: '', files: [file('annual-report.pdf', 3100)], date: d(-150) },
+]
+
 export function createSeed(): Database {
   return structuredClone<Database>({
     staff: [{ id: 'faculty', name: 'Prof. Vivek Kulkarni', title: 'Faculty Advisor', department: 'CSIT', email: 'vivek.kulkarni@faculty.example.edu', phone: '', photo: '', about: 'Guides the student branch and approves its activities, records and funding.' }],
@@ -207,6 +261,7 @@ export function createSeed(): Database {
     ],
     funding,
     messages: [
+      message('m7', 's6', 'faculty', 1, '"Write the hackathon rulebook" needs changes: Add the rule on using earlier project code.', false, { label: 'Write the hackathon rulebook', to: '/tasks/t1' }),
       message('m1', 's6', 'faculty', 27, 'The poster evening is a good idea. Which room do you have in mind?', true, { label: 'Technical Poster Evening', to: '/activities/e12' }),
       message('m2', 's6', 'student', 26, 'Thank you. I was thinking of the Innovation Centre, if it is free that afternoon.'),
       message('m3', 's6', 'faculty', 3, 'It is free. Please add it to the proposal and resubmit.', false),
@@ -214,5 +269,9 @@ export function createSeed(): Database {
       message('m5', 's4', 'faculty', 50, 'Is the sponsor deck ready for the hackathon?'),
       message('m6', 's4', 'student', 48, 'Yes, I am checking the budget page once more and will finish it today.'),
     ],
+    sprints,
+    tasks,
+    opportunities,
+    resources,
   })
 }

@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { fmtDate } from '@/lib/dates'
 import { attendedBy, conductedBy, pastPositionsOf, positionsOf } from '@/lib/metrics'
 import { openAchievementForm, openOwnDetailsForm, openPositionForm, openStudentForm } from '@/lib/record-forms'
+import { isOverdue } from '@/lib/tasks'
 import { store, useCurrentUser, useDB } from '@/store/store'
 import type { Student } from '@/types'
 
@@ -44,6 +45,7 @@ export function ProfileView({ student: s }: { student: Student }) {
   const staff = user.manages
   const positions = positionsOf(s.id, db)
   const past = pastPositionsOf(s.id, db)
+  const tasks = db.tasks.filter((t) => t.studentId === s.id).sort((a, b) => b.due.localeCompare(a.due))
   const conducted = byDate(conductedBy(s.id, db))
   const attended = byDate(attendedBy(s.id, db))
   const achievements = byDate(db.achievements.filter((a) => a.studentId === s.id && (own || staff || a.status === 'Verified')))
@@ -93,6 +95,11 @@ export function ProfileView({ student: s }: { student: Student }) {
               </ul>
             ) : <p className="text-muted-foreground">{own ? 'Add an award, paper, certificate or result to start your record.' : 'No verified achievements yet.'}</p>}
           </Panel>
+          {(own || staff) && (
+            <Panel title="Tasks" description={tasks.length ? `${tasks.filter((t) => t.status === 'Done').length} of ${tasks.length} done` : undefined} flush>
+              <RowList rows={tasks} empty="No tasks assigned yet." render={(t) => ({ to: `/tasks/${t.id}`, title: t.title, detail: t.status === 'Done' ? `Accepted ${fmtDate(t.doneOn)}` : `Due ${fmtDate(t.due)}`, aside: <StatusBadge status={isOverdue(t) ? 'Overdue' : t.status} /> })} />
+            </Panel>
+          )}
           <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
             <Panel title="Activities conducted" description={`${conducted.length} in total`} flush>
               <RowList rows={conducted} empty="None conducted yet." render={(a) => ({ to: `/activities/${a.id}`, title: a.title, detail: fmtDate(a.date) })} />

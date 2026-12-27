@@ -1,0 +1,48 @@
+import { uid } from '@/lib/format'
+import type { FileRef } from '@/types'
+
+const MAX_BYTES = 25 * 1024 * 1024
+/** Only these open in a tab. Anything else is downloaded, so an uploaded web page can never run inside the portal. */
+const VIEWABLE = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'image/gif']
+
+const open = () =>
+  new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open('sb-portal-files', 1)
+    request.onupgradeneeded = () => request.result.createObjectStore('files')
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+
+async function run<T>(mode: IDBTransactionMode, action: (files: IDBObjectStore) => IDBRequest<T>) {
+  const db = await open()
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction('files', mode)
+      const request = action(tx.objectStore('files'))
+      tx.oncomplete = () => resolve(request.result)
+      tx.onabort = tx.onerror = () => reject(tx.error)
+    })
+  } finally {
+    db.close()
+  }
+}
+
+/** Uploads stay in this browser, next to the rest of the demo data. */
+export async function saveFile(file: File): Promise<FileRef> {
+  if (file.size > MAX_BYTES) throw new Error(`${file.name} is larger than 25 MB.`)
+  const id = uid('file')
+  await run('readwrite', (files) => files.put(file, id))
+  return { id, name: file.name, size: file.size }
+}
+
+/** Returns false for sample records, which have a name but no file behind them. */
+export async function openFile({ id, name }: FileRef) {
+  const file = id ? await run<Blob | undefined>('readonly', (files) => files.get(id)) : undefined
+  if (!file) return false
+  const url = URL.createObjectURL(file)
+  if (!VIEWABLE.includes(file.type) || !window.open(url, '_blank')) Object.assign(document.createElement('a'), { href: url, download: name }).click()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  return true
+}
+
+export const clearFiles = () => run('readwrite', (files) => files.clear())

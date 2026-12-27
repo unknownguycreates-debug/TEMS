@@ -33,6 +33,14 @@ Profiles with photos, positions and responsibilities, achievements, activities c
 3. The Faculty Advisor marks attendance and marks the activity as conducted.
 4. Members who were present download a participation certificate and leave feedback.
 
+## Tasks and sprints
+
+The Faculty Advisor plans sprints and assigns tasks. Students move their cards and upload proof, which is then accepted or sent back. Both decisions are posted in the student's chat. Automatic emails are only previewed. Emails written from a template open in the mail app of the Faculty Advisor.
+
+## Digital locker
+
+Opportunities stay hidden until the Faculty Advisor verifies them. Eligible members are then notified and can apply. The applicant list downloads as an Excel file. The Resources tab is shared by both logins.
+
 ## Folder structure
 
 ```
@@ -54,7 +62,7 @@ src/
 - Messages stay in one browser. Two windows of the same browser, one for each login, show a live conversation. The WhatsApp and email buttons open those apps with the student's saved details.
 - There is no backend. Data lives in one browser and is not shared between people.
 - Sign-in has no password, and access rules only control what the interface shows.
-- Profile photos are cropped and saved in that browser. Other uploads keep only the file name and size.
+- Profile photos are cropped and saved in that browser. Other uploads, up to 25 MB each, also stay in that browser.
 - Reminders and notifications appear inside the portal. The portal itself sends no email, WhatsApp or push messages.
 
 ## Put it online
