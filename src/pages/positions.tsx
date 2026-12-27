@@ -1,28 +1,16 @@
-import { Pencil, Plus, Trash2 } from 'lucide-react'
-import { Link } from 'react-router-dom'
-import { toast } from 'sonner'
+import { Link, Navigate } from 'react-router-dom'
 import { PageHeader, Portrait } from '@/components/common/blocks'
-import { confirmAction } from '@/components/common/dialogs'
-import { removeRecord } from '@/components/common/record-actions'
-import { Button } from '@/components/ui/button'
-import { fmtDate, today } from '@/lib/dates'
-import { openAssignForm, openPositionForm, setHolder } from '@/lib/record-forms'
+import { fmtDate } from '@/lib/dates'
 import { useCurrentUser, useDB, useStudentLookup } from '@/store/store'
-import type { Position } from '@/types'
 
-const vacate = (p: Position, holder: string) =>
-  confirmAction({
-    title: `Remove ${holder} as ${p.name}?`, body: 'The position becomes vacant until you assign someone. The history keeps their term.', confirmLabel: 'Remove', destructive: true,
-    onConfirm: () => (setHolder(p.id, '', today()), toast.success(`${p.name} is now vacant`)),
-  })
-
+/** For member students. The Faculty Advisor sets positions on member profiles. */
 export default function Positions() {
   const { positions } = useDB()
   const { get, name } = useStudentLookup()
-  const manage = useCurrentUser().manages
+  if (useCurrentUser().manages) return <Navigate to="/dashboard" replace />
   return (
     <div className="grid grid-cols-1 gap-6">
-      <PageHeader title="Positions and responsibilities" description="Who holds each position in the student branch, and what they are responsible for." actions={manage && <Button onClick={() => openPositionForm()}><Plus />Add position</Button>} />
+      <PageHeader title="Positions and responsibilities" description="Who holds each position in the student branch, and what they are responsible for." />
       <ul className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         {positions.map((p) => {
           const s = get(p.holderId)
@@ -40,14 +28,6 @@ export default function Positions() {
                   <div className="mt-4 border-t pt-3">
                     <h3 className="text-muted-foreground text-[13px]">Held before by</h3>
                     <ul className="mt-1 space-y-1">{p.history.map((h) => <li key={h.studentId + h.since}><Link to={`/members/${h.studentId}`} className="font-medium hover:underline">{name(h.studentId)}</Link><span className="text-muted-foreground">, {fmtDate(h.since)} to {fmtDate(h.until)}</span></li>)}</ul>
-                  </div>
-                )}
-                {manage && (
-                  <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-4">
-                    <Button size="sm" variant="outline" onClick={() => openAssignForm(p)}>{s ? 'Change holder' : 'Assign member'}</Button>
-                    {s && <Button size="sm" variant="ghost" onClick={() => vacate(p, s.name)}>Make vacant</Button>}
-                    <Button size="icon-sm" variant="ghost" className="ml-auto" aria-label={`Edit ${p.name}`} onClick={() => openPositionForm(p)}><Pencil /></Button>
-                    <Button size="icon-sm" variant="ghost" className="text-muted-foreground hover:text-destructive" aria-label={`Delete ${p.name}`} onClick={() => removeRecord('positions', p.id, p.name)}><Trash2 /></Button>
                   </div>
                 )}
               </div>

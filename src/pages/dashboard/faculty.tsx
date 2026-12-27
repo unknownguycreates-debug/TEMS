@@ -30,7 +30,6 @@ export default function FacultyDashboard() {
     ...db.funding.filter((f) => f.status === 'Applied').map((f) => ({ id: f.id, title: f.title, detail: `Funding of ${inr(f.amount)}`, to: `/funding/${f.id}`, status: 'Applied' })),
   ]
   const active = db.students.map((s) => { const r = recordOf(s.id, db, inYear); return { name: s.name, total: r.conducted + r.attended + r.achievements } }).sort((a, b) => b.total - a.total).slice(0, 6)
-  const filled = db.positions.filter((p) => p.holderId).length
   return (
     <div className="grid grid-cols-1 gap-6">
       <PageHeader
@@ -41,7 +40,6 @@ export default function FacultyDashboard() {
       <StatStrip
         stats={[
           { label: 'Member students', value: db.students.length, to: '/members' },
-          { label: 'Positions filled', value: `${filled} of ${db.positions.length}`, to: '/positions' },
           { label: 'Activities conducted', value: y.conducted.length, note: `${y.activities.length - y.conducted.length} more planned`, to: '/activities' },
           { label: 'Achievements', value: y.verified.length, note: 'Verified this year', to: '/achievements' },
           { label: 'Funding received', value: inrShort(y.received), note: `${pct(y.used, y.received)}% used`, to: '/funding' },

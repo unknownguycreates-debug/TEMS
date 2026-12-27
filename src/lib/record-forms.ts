@@ -4,7 +4,7 @@ import { ACADEMIC_KINDS, ACHIEVEMENT_TYPES, ACTIVITY_CATEGORIES, DEPARTMENTS, FU
 import { fmtDate, fromToday, today } from '@/lib/dates'
 import { uid } from '@/lib/format'
 import { store } from '@/store/store'
-import type { AcademicDate, Achievement, Activity, Funding, Position, Reminder, Student } from '@/types'
+import type { AcademicDate, Achievement, Activity, Funding, Reminder, Student } from '@/types'
 
 /** Each form adds a record, or edits the record it is given. */
 
@@ -44,44 +44,36 @@ export const openOwnDetailsForm = (person: { email: string; phone: string; about
     onSubmit: (v) => (save(v as { email: string; phone: string; about: string }), toast.success('Your details are saved')),
   })
 
-export function openPositionForm(p?: Position) {
-  openForm({
-    title: p ? `Edit ${p.name}` : 'Add position',
-    submitLabel: p ? 'Save position' : 'Add position',
-    values: p ? { ...p, duties: p.duties.join('\n') } : {},
-    fields: [
-      { name: 'name', label: 'Position' },
-      { name: 'summary', label: 'Role in one line' },
-      { name: 'duties', label: 'Responsibilities', type: 'textarea', hint: 'One on each line' },
-    ],
-    onSubmit: (v) => {
-      const row = { name: v.name, summary: v.summary, duties: (v.duties as string).split('\n').map((d) => d.trim()).filter(Boolean) }
-      if (p) store.update('positions', p.id, row)
-      else store.add('positions', { ...row, holderId: '', since: '', history: [] })
-      toast.success(p ? 'Position saved' : 'Position added')
-    },
-  })
-}
-
 /** Changes who holds a position and keeps the outgoing holder in its history. Pass an empty id to leave it vacant. */
-export const setHolder = (id: string, holderId: string, since: string) =>
+const setHolder = (id: string, holderId: string, since: string) =>
   store.update('positions', id, (p) => ({
     holderId,
     since: holderId && since,
     history: p.holderId && p.holderId !== holderId ? [{ studentId: p.holderId, since: p.since, until: since }, ...p.history] : p.history,
   }))
 
-export const openAssignForm = (p: Position) =>
+/** Gives a member one position, or none. Whoever held it before moves to its history. */
+export function openPositionForm(student: Student) {
+  const { positions } = store.get()
+  const held = positions.filter((p) => p.holderId === student.id)
   openForm({
-    title: `Assign ${p.name}`, submitLabel: 'Assign', values: { studentId: p.holderId, since: today() },
-    description: p.holderId ? `This replaces ${nameOf(p.holderId)}, who moves to the position history.` : undefined,
-    fields: [{ name: 'studentId', label: 'Member', type: 'select', options: studentOptions() }, { name: 'since', label: 'From', type: 'date', half: true }],
-    onSubmit: ({ studentId, since }) => {
-      setHolder(p.id, studentId, since)
-      store.notify({ title: `You are now ${p.name}`, body: p.summary, audience: studentId, link: '/positions' })
-      toast.success(`${nameOf(studentId)} is now ${p.name}`)
+    title: `Position of ${student.name}`, submitLabel: 'Save position', values: { positionId: held[0]?.id ?? 'none', since: today() },
+    description: 'If someone else holds the position, this member replaces them.',
+    fields: [
+      { name: 'positionId', label: 'Position', type: 'select', options: [{ value: 'none', label: 'No position' }, ...positions.map((p) => ({ value: p.id, label: p.holderId && p.holderId !== student.id ? `${p.name}, now ${nameOf(p.holderId)}` : p.name }))] },
+      { name: 'since', label: 'From', type: 'date', half: true },
+    ],
+    onSubmit: ({ positionId, since }) => {
+      held.filter((p) => p.id !== positionId).forEach((p) => setHolder(p.id, '', since))
+      const next = positions.find((p) => p.id === positionId)
+      if (next && next.holderId !== student.id) {
+        setHolder(next.id, student.id, since)
+        store.notify({ title: `You are now ${next.name}`, body: next.summary, audience: student.id, link: '/positions' })
+      }
+      toast.success(next ? `${student.name} is ${next.name}` : `${student.name} holds no position`)
     },
   })
+}
 
 export function openAchievementForm(studentId: string, a?: Achievement) {
   openForm({

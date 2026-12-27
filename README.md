@@ -17,7 +17,7 @@ Open the address it prints, usually http://localhost:5173. `npm run build` makes
 
 There are two logins on the sign-in page:
 
-- **Faculty Advisor** manages every record: activities and attendance, achievements, positions, the calendar, reminders, funding and reports.
+- **Faculty Advisor** manages every record: activities and attendance, achievements, positions (on member profiles), the calendar, reminders, funding and reports.
 - **Member Student** has a profile, activities, achievements and reminders. Every member sees the same dashboard and menu. A position such as Chairperson or Treasurer shows on the profile and unlocks nothing extra.
 
 Member Student opens one sample profile. Use the account menu to switch between the two logins or reset the demo data.

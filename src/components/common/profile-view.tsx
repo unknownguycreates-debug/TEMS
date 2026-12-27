@@ -10,7 +10,7 @@ import { AttachedFiles } from '@/components/common/file-upload'
 import { Button } from '@/components/ui/button'
 import { fmtDate } from '@/lib/dates'
 import { attendedBy, conductedBy, pastPositionsOf, positionsOf } from '@/lib/metrics'
-import { openAchievementForm, openOwnDetailsForm, openStudentForm } from '@/lib/record-forms'
+import { openAchievementForm, openOwnDetailsForm, openPositionForm, openStudentForm } from '@/lib/record-forms'
 import { store, useCurrentUser, useDB } from '@/store/store'
 import type { Student } from '@/types'
 
@@ -59,7 +59,7 @@ export function ProfileView({ student: s }: { student: Student }) {
       />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
         <div className="grid grid-cols-1 gap-6 lg:col-span-2">
-          <Panel title="Position and responsibilities">
+          <Panel title="Position and responsibilities" action={staff && <Button size="sm" variant="outline" onClick={() => openPositionForm(s)}><Pencil />Change position</Button>}>
             {positions.length ? (
               <div className="grid gap-5">
                 {positions.map((p) => (
@@ -105,7 +105,7 @@ export function ProfileView({ student: s }: { student: Student }) {
         <Panel title="Details">
           <Facts columns={1} items={[['Member since', fmtDate(s.joined)], ...((own || staff ? [['College ID', s.enrollment], ['IEEE member number', s.ieeeNo], ['Email', s.email], ['Phone', s.phone]] : []) as [string, string][])]} />
           {staff && <div className="mt-5"><ContactButtons student={s} /></div>}
-          {positions.length > 0 && <Link to="/positions" className="text-primary mt-5 inline-block font-medium hover:underline">See the whole committee</Link>}
+          {!staff && positions.length > 0 && <Link to="/positions" className="text-primary mt-5 inline-block font-medium hover:underline">See the whole committee</Link>}
         </Panel>
       </div>
     </div>
