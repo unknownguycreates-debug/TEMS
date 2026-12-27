@@ -33,6 +33,10 @@ Profiles with photos, GitHub and LinkedIn links, positions and responsibilities,
 3. The Faculty Advisor marks attendance and marks the activity as conducted.
 4. Members who were present download a participation certificate and leave feedback.
 
+## Attendance by QR code
+
+On the day of an activity, the Faculty Advisor starts an attendance session on its page. The portal makes a code and a QR code for it. Registered members open `/attendance`, enter the code and their college ID, and are marked present. Ending the session marks everyone else absent. The session lives in one browser for now, so scanning from a phone needs the backend.
+
 ## Tasks and sprints
 
 The Faculty Advisor plans sprints and assigns tasks. Students move their cards and upload proof, which is then accepted or sent back. Both decisions are posted in the student's chat. Automatic emails are only previewed. Emails written from a template open in the mail app of the Faculty Advisor.

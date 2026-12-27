@@ -2,6 +2,7 @@ import { Check, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Facts, PageHeader, Panel } from '@/components/common/blocks'
+import { AttendanceSession } from '@/components/common/attendance-session'
 import { AttendeePanel, FeedbackPanel } from '@/components/common/activity-feedback'
 import { DataTable } from '@/components/common/data-table'
 import { confirmAction, openForm } from '@/components/common/dialogs'
@@ -43,7 +44,7 @@ const presentIds = (a: Activity) => a.participants.filter((p) => p.attendance ==
 const complete = (a: Activity) =>
   confirmAction({
     title: 'Mark as conducted?', body: `${a.title} moves to conducted activities and counts on the profiles of ${plural(a.conductedBy.length, 'organiser')}. Everyone marked present gets a certificate and a feedback form.`, confirmLabel: 'Mark as conducted',
-    onConfirm: () => (patch(a.id, { status: 'Completed' }), tellCertificateReady(a, presentIds(a)), toast.success('Marked as conducted')),
+    onConfirm: () => (patch(a.id, { status: 'Completed', attendanceCode: '' }), tellCertificateReady(a, presentIds(a)), toast.success('Marked as conducted')),
   })
 
 export default function ActivityDetails() {
@@ -77,6 +78,7 @@ export default function ActivityDetails() {
         badge={<StatusBadge status={a.status === 'Completed' ? 'Conducted' : a.status} />}
         actions={
           <>
+            {a.attendanceCode && mine && mine.attendance !== 'Present' && <Button asChild><Link to="/attendance">Mark my attendance</Link></Button>}
             {canJoin && (mine ? <Button variant="outline" onClick={cancel}>Cancel registration</Button> : <Button onClick={register}>Register</Button>)}
             {manage && a.status === 'Proposed' && <>{a.proposedBy && <Button variant="outline" asChild><Link to={`/messages/${a.proposedBy}?about=${encodeURIComponent(`/activities/${a.id}`)}`}>Message proposer</Link></Button>}<Button variant="outline" onClick={() => sendBack(a)}>Send back</Button><Button onClick={() => approve(a)}>Approve activity</Button></>}
             {mayRevise && <><Button variant="outline" onClick={remove}>Withdraw</Button><Button onClick={() => openActivityForm({ activity: a, proposedBy: user.id })}>{a.status === 'Returned' ? 'Edit and resubmit' : 'Edit proposal'}</Button></>}
@@ -99,6 +101,7 @@ export default function ActivityDetails() {
             </Panel>
           )}
           {manage && a.status === 'Completed' && <FeedbackPanel activity={a} />}
+          {manage && a.status === 'Approved' && !isUpcomingAfterToday(a.date) && <AttendanceSession activity={a} />}
           <Participants a={a} user={user} />
           {manage && <Budget a={a} />}
         </div>

@@ -1,4 +1,4 @@
-import { lazy } from 'react'
+import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import { DialogHost } from '@/components/common/dialogs'
 import { EmailHost } from '@/components/common/email-dialog'
@@ -15,6 +15,7 @@ const MyProfile = lazy(() => import('@/pages/my-profile'))
 const Achievements = lazy(() => import('@/pages/achievements'))
 const Activities = lazy(() => import('@/pages/activities'))
 const ActivityDetails = lazy(() => import('@/pages/activities/activity-details'))
+const Attendance = lazy(() => import('@/pages/attendance'))
 const Calendar = lazy(() => import('@/pages/calendar'))
 const Reminders = lazy(() => import('@/pages/reminders'))
 const Messages = lazy(() => import('@/pages/messages'))
@@ -27,6 +28,7 @@ const FundingDetails = lazy(() => import('@/pages/funding/funding-details'))
 
 const router = createBrowserRouter([
   { path: '/login', element: <Login />, errorElement: <RouteError /> },
+  { path: '/attendance/:code?', element: <Suspense><Attendance /></Suspense>, errorElement: <RouteError /> },
   {
     path: '/',
     element: <AppLayout />,

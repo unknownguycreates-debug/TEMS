@@ -50,6 +50,11 @@ const media = (slug: string) => [file(`${slug}-group-photo.jpg`, 2460), file(`${
 
 const activities: Activity[] = [
   activity({
+    id: 'e13', title: 'Project Help Desk', category: 'Workshop', date: d(0), venue: 'Seminar Hall 2', seats: 30, status: 'Approved',
+    description: 'Drop in with a project question and work through it with seniors.', conductedBy: ['s3'],
+    participants: ['s6', 's1', 's2', 's4', 's7', 's9', 's12', 's15'].map((studentId) => ({ studentId, attendance: 'Pending' as const })),
+  }),
+  activity({
     id: 'e1', title: 'Winter Hackathon: Build for Campus', category: 'Hackathon', date: d(16), time: '09:00', venue: 'Central Computing Lab, Block B', seats: 80, status: 'Approved',
     description: 'A 24-hour hackathon where teams of four build working tools for real problems on campus, from lab booking to bus tracking.',
     conductedBy: ['s1', 's3', 's5'], participants: roster(2, 22, false),

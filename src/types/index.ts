@@ -92,6 +92,8 @@ export interface Activity extends Entity {
   /** Student ids of the members who conducted it. */
   conductedBy: string[]
   participants: { studentId: string; attendance: 'Pending' | 'Present' | 'Absent' }[]
+  /** Code of the attendance session while it is open. */
+  attendanceCode?: string
   budget: BudgetLine[]
   report: string
   files: FileRef[]
