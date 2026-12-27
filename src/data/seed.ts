@@ -1,6 +1,6 @@
 import { DEPARTMENTS } from '@/lib/constants'
 import { fromToday } from '@/lib/dates'
-import type { AttendanceSession, AcademicDate, AcademicKind, Achievement, AchievementType, Activity, Database, FileRef, Funding, Message, Notification, Opportunity, Reminder, Resource, Sprint, Stakeholder, Student, Task, TaskStatus } from '@/types'
+import type { AttendanceSession, EventDashboard, AcademicDate, AcademicKind, Achievement, AchievementType, Activity, Database, FileRef, Funding, Message, Notification, Opportunity, Reminder, Resource, Sprint, Stakeholder, Student, Task, TaskStatus } from '@/types'
 
 /**
  * Sample data only. People, IDs, links and amounts are fictional.
@@ -48,7 +48,15 @@ const line = (id: string, head: string, planned: number, actual = 0) => ({ id, h
 const rated = (studentId: string, rating: number, comment: string) => ({ studentId, rating, comment })
 const media = (slug: string) => [file(`${slug}-group-photo.jpg`, 2460), file(`${slug}-attendance.pdf`, 212)]
 
+/** Sample event that runs today, so its whole dashboard can be tried. */
+const TODAY_EVENT = activity({
+  id: 'e13', title: 'Project Help Desk', category: 'Workshop', date: d(0), venue: 'Seminar Hall 2', seats: 30, status: 'Approved',
+  description: 'Drop in with a project question and work through it with seniors.', conductedBy: ['s3', 's6'],
+  participants: ['s6', 's1', 's2', 's4', 's7', 's9', 's12', 's15'].map((studentId) => ({ studentId, attendance: 'Pending' as const })),
+  budget: [line('b1', 'Refreshments', 1500, 1320)],
+})
 const activities: Activity[] = [
+  TODAY_EVENT,
   activity({
     id: 'e1', title: 'Winter Hackathon: Build for Campus', category: 'Hackathon', date: d(16), time: '09:00', venue: 'Central Computing Lab, Block B', seats: 80, status: 'Approved',
     description: 'A 24-hour hackathon where teams of four build working tools for real problems on campus, from lab booking to bus tracking.',
@@ -233,6 +241,18 @@ const sessions: AttendanceSession[] = [
   session('n3', 'Volunteer briefing', -18, ['s3', 's14', 's19', 's22', 's30']),
 ]
 
+const events: EventDashboard[] = [
+  {
+    id: 'v13', activityId: TODAY_EVENT.id, team: ['s3', 's6'], status: 'Open', code: '', files: [file('help-desk-plan.pdf', 260)],
+    tasks: [
+      { id: 'et1', title: 'Arrange tables for five help points', studentId: 's3', due: d(-1), status: 'Done' },
+      { id: 'et2', title: 'Print the sign-up sheet', studentId: 's6', due: d(0), status: 'In progress' },
+      { id: 'et3', title: 'Collect questions that need a follow-up', studentId: 's6', due: d(1), status: 'To do' },
+    ],
+    updates: [{ id: 'eu1', by: 'Rohan Verma', body: 'The hall is open from 9:30 AM. Please come ten minutes early.', date: new Date(Date.now() - 18 * 36e5).toISOString() }],
+  },
+]
+
 const resources: Resource[] = [
   { id: 'v1', title: 'IEEE student opportunities', category: 'Website', description: 'The official IEEE list of student grants, scholarships, awards and competitions.', link: 'https://students.ieee.org/student-opportunities/', files: [], date: d(-20) },
   { id: 'v2', title: 'Activity report format', category: 'Template', description: 'Use this format for the report after every activity.', link: '', files: [file('activity-report-format.docx', 48)], date: d(-34) },
@@ -283,6 +303,8 @@ export function createSeed(): Database {
     tasks,
     opportunities,
     sessions,
+    events,
+    eventReports: [],
     resources,
   })
 }

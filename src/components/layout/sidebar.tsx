@@ -12,7 +12,8 @@ import { useCurrentUser, useDB } from '@/store/store'
 
 export function SidebarContent({ collapsed = false, onNavigate, onToggle }: { collapsed?: boolean; onNavigate?: () => void; onToggle?: () => void }) {
   const user = useCurrentUser()
-  const unread = unreadFor(user.stakeholder, useDB(), user.student?.id).length
+  const db = useDB()
+  const unread = unreadFor(user.stakeholder, db, user.student?.id).length
   return (
     <div className="flex h-full flex-col">
       <div className={cn('flex items-start justify-between gap-2 px-4 pt-4 pb-3', collapsed && 'justify-center px-2')}>
@@ -31,7 +32,7 @@ export function SidebarContent({ collapsed = false, onNavigate, onToggle }: { co
       </div>
       <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pb-4 [scrollbar-width:thin]">
         <ul className="mt-2 grid gap-0.5">
-          {navigationFor(user).map((n) => {
+          {navigationFor(user, db).map((n) => {
             const link = (
               <NavLink
                 to={n.to}

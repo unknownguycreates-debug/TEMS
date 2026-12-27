@@ -76,6 +76,8 @@ export interface BudgetLine {
   actual: number
 }
 
+export type Attendance = 'Pending' | 'Present' | 'Absent'
+
 export interface Activity extends Entity {
   title: string
   category: string
@@ -91,7 +93,7 @@ export interface Activity extends Entity {
   remark: string
   /** Student ids of the members who conducted it. */
   conductedBy: string[]
-  participants: { studentId: string; attendance: 'Pending' | 'Present' | 'Absent' }[]
+  participants: { studentId: string; attendance: Attendance }[]
   budget: BudgetLine[]
   report: string
   files: FileRef[]
@@ -224,7 +226,45 @@ export interface AttendanceSession extends Entity {
   /** Empty once the session has ended. */
   code: string
   /** Everyone expected at the session. */
-  members: { studentId: string; status: 'Pending' | 'Present' | 'Absent' }[]
+  members: { studentId: string; status: Attendance }[]
+}
+
+export interface EventTask extends Entity {
+  title: string
+  studentId: string
+  due: ISODate
+  status: 'To do' | 'In progress' | 'Done'
+}
+
+/** A temporary workspace for one activity. Registrations and attendance stay on the activity itself. */
+export interface EventDashboard extends Entity {
+  activityId: string
+  /** Student ids of the members who can open it. */
+  team: string[]
+  status: 'Open' | 'Closed'
+  /** Attendance code while attendance is open. */
+  code: string
+  tasks: EventTask[]
+  updates: { id: string; by: string; body: string; date: string }[]
+  files: FileRef[]
+}
+
+/** Saved when an event is closed. Names are copied, so it outlives the dashboard. */
+export interface EventReport extends Entity {
+  activityId: string
+  title: string
+  category: string
+  date: ISODate
+  venue: string
+  seats: number
+  closedOn: ISODate
+  team: string[]
+  members: { name: string; department: string; attendance: Attendance }[]
+  tasks: { title: string; by: string; status: EventTask['status'] }[]
+  updates: number
+  files: FileRef[]
+  planned: number
+  spent: number
 }
 
 export interface Resource extends Entity {
@@ -251,6 +291,8 @@ export interface Database {
   tasks: Task[]
   opportunities: Opportunity[]
   sessions: AttendanceSession[]
+  events: EventDashboard[]
+  eventReports: EventReport[]
   resources: Resource[]
 }
 

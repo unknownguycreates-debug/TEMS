@@ -17,8 +17,8 @@ Open the address it prints, usually http://localhost:5173. `npm run build` makes
 
 There are two logins on the sign-in page:
 
-- **Faculty Advisor** manages every record: activities, attendance, achievements, positions (on member profiles), the calendar, reminders, funding and reports.
-- **Member Student** has a profile, activities, achievements and reminders. Every member sees the same dashboard and menu, without Funding. A position such as Chairperson or Treasurer shows on the profile and unlocks nothing extra.
+- **Faculty Advisor** manages every record: activities, event dashboards, attendance, achievements, positions (on member profiles), the calendar, reminders, funding and reports.
+- **Member Student** has a profile, activities, achievements and reminders. Every member sees the same dashboard and menu, without Funding. Members on an event team also see Event Dashboards. A position such as Chairperson or Treasurer shows on the profile and unlocks nothing extra.
 
 Member Student opens one sample profile. Use the account menu to switch between the two logins or reset the demo data.
 
@@ -32,7 +32,16 @@ Profiles with photos, GitHub and LinkedIn links, positions and responsibilities,
 2. Members register. The portal reminds them the day before.
 3. The Faculty Advisor marks the activity as conducted.
 
-Attendance at activities is switched off for now. Certificates and feedback need it, so they are available only for the sample activities that already have it.
+An activity without an event dashboard has no attendance, and so no certificates or feedback.
+
+## Event dashboards
+
+A temporary workspace for one approved activity.
+
+1. The Faculty Advisor creates it and chooses which members can open it. They use their normal login and see Event Dashboards in their menu. Other members do not.
+2. The team and the Faculty Advisor manage registrations, attendance by code, event tasks, updates and files there. Members still register from the Activities page. Only the Faculty Advisor changes the team, closes the event or deletes the dashboard.
+3. From the event day onwards the Faculty Advisor can close it. The team loses access, the activity is marked as conducted, members who were present get a certificate and a feedback form, and a report is saved.
+4. The report stays under Event Dashboards and on the Faculty Advisor's dashboard, with PDF and CSV downloads. The event dashboard itself can then be deleted.
 
 ## Attendance by session code
 

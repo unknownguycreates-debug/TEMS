@@ -12,19 +12,21 @@ import { DEMO_STUDENT_ID } from '@/data/seed'
 import { FACULTY_LABEL, STUDENT_LABEL } from '@/lib/constants'
 import { ayLabel, currentAY, setAcademicYear, useAcademicYear } from '@/lib/dates'
 import { cn } from '@/lib/utils'
+import { eventsFor } from '@/lib/events'
 import { signIn, signOut, store, useCurrentUser, useDB, useNotifications } from '@/store/store'
 
 const TITLES: Record<string, string> = {
   dashboard: 'Dashboard', profile: 'My Profile', members: 'Member Profiles', achievements: 'Achievements',
-  activities: 'Activities', attendance: 'Attendance', calendar: 'Academic Calendar', reminders: 'Reminders', messages: 'Messages', tasks: 'Tasks', locker: 'Digital Locker', funding: 'Funding',
+  activities: 'Activities', attendance: 'Attendance', calendar: 'Academic Calendar', reminders: 'Reminders', messages: 'Messages', tasks: 'Tasks', locker: 'Digital Locker', funding: 'Funding', events: 'Event Dashboards', 'event-reports': 'Event reports',
 }
 
 function Breadcrumb() {
   const { pathname } = useLocation()
   const db = useDB()
+  const user = useCurrentUser()
   const [section, second] = pathname.split('/').filter(Boolean)
   const parent = TITLES[section] ?? 'Page not found'
-  const record = [...db.activities, ...db.funding, ...db.tasks, ...db.opportunities, ...db.sessions].find((r) => r.id === second)?.title ?? db.students.find((s) => s.id === second)?.name
+  const record = [...db.activities, ...db.funding, ...db.tasks, ...db.opportunities, ...db.sessions, ...db.eventReports, ...eventsFor(db, user).map((e) => ({ id: e.id, title: e.activity.title }))].find((r) => r.id === second)?.title ?? db.students.find((s) => s.id === second)?.name
   const text = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, ' ')
   const tail = second ? (record ?? text(second)) : ''
   return (

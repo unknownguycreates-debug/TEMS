@@ -13,6 +13,7 @@ import { inr, inrShort, pct, plural } from '@/lib/format'
 import { achievementsByType, activitiesByMonth, recordOf, used, yearSummary } from '@/lib/metrics'
 import { openActivityForm } from '@/lib/record-forms'
 import { buildReports } from '@/lib/reports'
+import { eventsFor, turnoutOf } from '@/lib/events'
 import { currentSprint, donePoints, isOverdue, pointsOf, TASK_STATUSES } from '@/lib/tasks'
 import { comingUp } from '@/lib/upcoming'
 import { useDB, useStudentLookup } from '@/store/store'
@@ -60,6 +61,12 @@ export default function FacultyDashboard() {
         <MessagesPanel className="lg:col-span-2" />
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Panel title="Event dashboards" action={<PanelLink to="/events">All events</PanelLink>} flush>
+          <RowList rows={eventsFor(db, { id: 'faculty', manages: true }).filter((e) => e.event.status === 'Open').slice(0, 4)} empty="No event is running." render={({ id, activity: a, event }) => ({ to: `/events/${id}`, title: a.title, detail: `${plural(a.participants.length, 'member')} registered, ${event.tasks.filter((t) => t.status === 'Done').length} of ${event.tasks.length} tasks done`, aside: <span className="text-muted-foreground text-[13px]">{relativeDay(a.date)}</span> })} />
+        </Panel>
+        <Panel title="Event reports" action={<PanelLink to="/event-reports">All reports</PanelLink>} flush>
+          <RowList rows={db.eventReports.slice(0, 4)} empty="A report appears here when you close an event." render={(r) => ({ to: `/event-reports/${r.id}`, title: r.title, detail: `${fmtShort(r.date)}, ${plural(r.members.length, 'member')} registered`, aside: <span className="text-[13px] font-semibold">{turnoutOf(r)}% turnout</span> })} />
+        </Panel>
         <Panel title="Current sprint" action={<PanelLink to="/tasks">Open board</PanelLink>}>
           {sprint ? (
             <>

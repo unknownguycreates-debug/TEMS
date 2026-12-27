@@ -22,7 +22,7 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
   }, [onOpenChange])
 
   const groups: { heading: string; rows: { id: string; title: string; detail?: string; to: string }[] }[] = [
-    { heading: 'Pages', rows: allNavItems(user).map((n) => ({ id: n.to, title: n.label, to: n.to })) },
+    { heading: 'Pages', rows: allNavItems(user, db).map((n) => ({ id: n.to, title: n.label, to: n.to })) },
     { heading: 'Members', rows: db.students.map((s) => ({ id: s.id, title: s.name, detail: s.department, to: `/members/${s.id}` })) },
     { heading: 'Activities', rows: db.activities.filter((a) => a.status !== 'Returned').map((a) => ({ id: a.id, title: a.title, detail: fmtDate(a.date), to: `/activities/${a.id}` })) },
     { heading: 'Tasks', rows: db.tasks.filter((t) => user.manages || t.studentId === user.id).map((t) => ({ id: t.id, title: t.title, detail: t.status, to: `/tasks/${t.id}` })) },

@@ -11,6 +11,7 @@ import { RecordActions, removeRecord } from '@/components/common/record-actions'
 import { StatusBadge } from '@/components/common/status-badge'
 import { Button } from '@/components/ui/button'
 import { fmtDate, fmtTime, isUpcoming } from '@/lib/dates'
+import { canEnter, openEventForm } from '@/lib/events'
 import { inr, plural } from '@/lib/format'
 import { planned, spent } from '@/lib/metrics'
 import { emailEvent, openActivityForm, openBudgetForm, openReminderForm, openReportForm, studentOptions } from '@/lib/record-forms'
@@ -46,12 +47,15 @@ const complete = (a: Activity) =>
 
 export default function ActivityDetails() {
   const { id } = useParams()
-  const a = useDB().activities.find((x) => x.id === id)
+  const db = useDB()
+  const a = db.activities.find((x) => x.id === id)
   const user = useCurrentUser()
   const navigate = useNavigate()
   const { name } = useStudentLookup()
   if (!a) return <NotFound what="activity" />
   const manage = user.manages
+  const anyDashboard = db.events.find((e) => e.activityId === a.id)
+  const dashboard = anyDashboard && canEnter(anyDashboard, user) ? anyDashboard : undefined
   const mine = a.participants.find((p) => p.studentId === user.id)
   const canJoin = user.student && a.status === 'Approved' && isUpcoming(a.date)
   const register = () => {
@@ -66,7 +70,10 @@ export default function ActivityDetails() {
     })
   const canRemind = manage && a.status === 'Approved'
   const mayRevise = !!a.proposedBy && a.proposedBy === user.id && (a.status === 'Proposed' || a.status === 'Returned')
-  const remove = () => removeRecord('activities', a.id, a.title, () => navigate('/activities'))
+  const remove = () => removeRecord('activities', a.id, a.title, () => {
+    if (anyDashboard) store.remove('events', anyDashboard.id)
+    navigate('/activities')
+  })
   return (
     <div className="grid grid-cols-1 gap-6">
       <PageHeader
@@ -75,17 +82,19 @@ export default function ActivityDetails() {
         badge={<StatusBadge status={a.status === 'Completed' ? 'Conducted' : a.status} />}
         actions={
           <>
-            {canJoin && (mine ? <Button variant="outline" onClick={cancel}>Cancel registration</Button> : <Button onClick={register}>Register</Button>)}
+            {canJoin && mine?.attendance !== 'Present' && (mine ? <Button variant="outline" onClick={cancel}>Cancel registration</Button> : <Button onClick={register}>Register</Button>)}
             {manage && a.status === 'Proposed' && <>{a.proposedBy && <Button variant="outline" asChild><Link to={`/messages/${a.proposedBy}?about=${encodeURIComponent(`/activities/${a.id}`)}`}>Message proposer</Link></Button>}<Button variant="outline" onClick={() => sendBack(a)}>Send back</Button><Button onClick={() => approve(a)}>Approve activity</Button></>}
             {mayRevise && <><Button variant="outline" onClick={remove}>Withdraw</Button><Button onClick={() => openActivityForm({ activity: a, proposedBy: user.id })}>{a.status === 'Returned' ? 'Edit and resubmit' : 'Edit proposal'}</Button></>}
-            {manage && a.status === 'Approved' && !isUpcomingAfterToday(a.date) && <Button onClick={() => complete(a)}>Mark as conducted</Button>}
+            {dashboard && <Button asChild><Link to={`/events/${dashboard.id}`}>Open event dashboard</Link></Button>}
+            {manage && a.status === 'Approved' && !anyDashboard && <Button variant="outline" onClick={() => openEventForm({ activityId: a.id, onDone: (e) => navigate(`/events/${e}`) })}>Create event dashboard</Button>}
+            {manage && a.status === 'Approved' && !anyDashboard && !isUpcomingAfterToday(a.date) && <Button onClick={() => complete(a)}>Mark as conducted</Button>}
             {canRemind && <Button variant="outline" onClick={() => openReminderForm(user.name, undefined, { audience: `activity:${a.id}`, title: a.title, body: `${fmtDate(a.date)}, ${fmtTime(a.time)}. ${a.venue || 'Venue to be announced'}.` })}>Set reminder</Button>}
             {manage && <><Button variant="outline" size="icon" aria-label="Edit activity" onClick={() => openActivityForm({ activity: a })}><Pencil /></Button><Button variant="outline" size="icon" aria-label="Delete activity" onClick={remove}><Trash2 /></Button></>}
           </>
         }
       />
       {a.status === 'Returned' && <div className="bg-warning-soft rounded-md px-4 py-3"><p className="text-warning font-semibold">The Faculty Advisor asked for changes</p><p className="mt-0.5">{a.remark}</p></div>}
-      {mine && <p className="bg-success-soft text-success rounded-md px-4 py-2.5 font-medium">{a.status === 'Completed' ? 'You registered for this activity.' : 'You are registered for this activity.'}</p>}
+      {mine && <p className="bg-success-soft text-success rounded-md px-4 py-2.5 font-medium">{mine.attendance !== 'Pending' ? `Your attendance: ${mine.attendance}.` : a.status === 'Completed' ? 'You registered for this activity.' : 'You are registered for this activity.'}</p>}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
         <div className="grid grid-cols-1 gap-6 lg:col-span-2">
           <Panel title="About this activity"><p className="max-w-2xl text-base leading-relaxed">{a.description}</p></Panel>

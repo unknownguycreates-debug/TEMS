@@ -24,6 +24,9 @@ const Tasks = lazy(() => import('@/pages/tasks'))
 const TaskDetails = lazy(() => import('@/pages/tasks/task-details'))
 const Locker = lazy(() => import('@/pages/locker'))
 const OpportunityDetails = lazy(() => import('@/pages/locker/opportunity-details'))
+const Events = lazy(() => import('@/pages/events'))
+const EventDashboard = lazy(() => import('@/pages/events/event-dashboard'))
+const EventReport = lazy(() => import('@/pages/events/event-report'))
 const FundingPage = lazy(() => import('@/pages/funding'))
 const FundingDetails = lazy(() => import('@/pages/funding/funding-details'))
 
@@ -46,6 +49,10 @@ const router = createBrowserRouter([
       { path: 'attendance', element: <Attendance /> },
       { path: 'attendance/members', element: <ManagersOnly to="/attendance"><Attendance view="members" /></ManagersOnly> },
       { path: 'attendance/:id', element: <ManagersOnly to="/attendance"><SessionDetails /></ManagersOnly> },
+      { path: 'events', element: <Events /> },
+      { path: 'events/:id/:tab?', element: <EventDashboard /> },
+      { path: 'event-reports', element: <ManagersOnly to="/dashboard"><Events view="reports" /></ManagersOnly> },
+      { path: 'event-reports/:id', element: <ManagersOnly to="/dashboard"><EventReport /></ManagersOnly> },
       { path: 'calendar/:view?', element: <Calendar /> },
       { path: 'reminders', element: <Reminders /> },
       { path: 'tasks', element: <Tasks /> },

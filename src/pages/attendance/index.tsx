@@ -1,6 +1,6 @@
 import { KeyRound, Plus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { Meter, PageHeader, Panel, RouteTabs, StatStrip } from '@/components/common/blocks'
+import { Meter, PageHeader, Panel, RouteTabs, RowList, StatStrip } from '@/components/common/blocks'
 import { DataTable } from '@/components/common/data-table'
 import { Member } from '@/components/common/member'
 import { OpenSession } from '@/components/common/open-session'
@@ -91,17 +91,23 @@ function MemberRecords() {
 }
 
 function MyAttendance({ me }: { me: Student }) {
+  const { activities } = useDB()
+  const { inYear } = useAcademicYear()
   const rows = useSessions().flatMap((s) => {
     const mine = s.members.find((m) => m.studentId === me.id)
     return mine ? [{ id: s.id, title: s.title, date: s.date, status: mine.status }] : []
   })
+  const atEvents = activities.filter((a) => inYear(a.date)).flatMap((a) => {
+    const mine = a.participants.find((p) => p.studentId === me.id && p.attendance !== 'Pending')
+    return mine ? [{ id: a.id, title: a.title, date: a.date, status: mine.attendance }] : []
+  }).sort((a, b) => b.date.localeCompare(a.date))
   const came = rows.filter((r) => r.status === 'Present').length
   const missed = rows.filter((r) => r.status === 'Absent').length
   return (
     <div className="grid grid-cols-1 gap-6">
-      <PageHeader title="Attendance" description="Mark your attendance with the code the Faculty Advisor tells you." actions={<Button onClick={() => openAttendanceForm(me)}><KeyRound />Mark attendance</Button>} />
+      <PageHeader title="Attendance" description="Mark your attendance with the code you are told." actions={<Button onClick={() => openAttendanceForm(me)}><KeyRound />Mark attendance</Button>} />
       <StatStrip stats={[{ label: 'Present', value: came }, { label: 'Absent', value: missed }, { label: 'Attendance', value: came + missed ? `${pct(came, came + missed)}%` : 'None yet' }]} />
-      <Panel title="My record" flush>
+      <Panel title="Sessions" flush>
         <DataTable
           rows={rows}
           empty={{ title: 'No sessions yet this year' }}
@@ -111,6 +117,9 @@ function MyAttendance({ me }: { me: Student }) {
             { header: 'Attendance', cell: (r) => <StatusBadge status={r.status} />, sort: (r) => r.status },
           ]}
         />
+      </Panel>
+      <Panel title="Events" description="Kept apart from the sessions above" flush>
+        <RowList rows={atEvents} empty="No event attendance yet this year." render={(r) => ({ to: `/activities/${r.id}`, title: r.title, detail: fmtDate(r.date), aside: <StatusBadge status={r.status} /> })} />
       </Panel>
     </div>
   )

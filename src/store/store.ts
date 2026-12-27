@@ -34,22 +34,27 @@ const write = (key: string, value: unknown) => {
 }
 
 /** Fills in fields added since this browser last saved its data, and drops the made-up phone numbers of older sample data so WhatsApp never opens a stranger's chat. */
-const upgrade = (saved: Database): Database => ({
-  ...createSeed(), // Whole areas added later start with their sample records.
-  ...saved,
-  students: saved.students.map((s) => (/^\+91 90000 1[01]\d{3}$/.test(s.phone) ? { ...s, phone: '' } : s)),
-  positions: saved.positions.map((p) => ({ ...p, history: p.history ?? [] })),
-  activities: saved.activities.map((a) => ({
-    ...a,
-    proposedBy: a.proposedBy ?? (a.status === 'Proposed' ? (a.conductedBy[0] ?? '') : ''),
-    remark: a.remark ?? '',
-    feedback: a.feedback ?? [],
-    reminderReadBy: a.reminderReadBy ?? [],
-  })),
-  // Funding is no longer shown to members, so nothing sent to them may point to it.
-  reminders: saved.reminders.map((r) => (r.id === 'r4' ? { ...r, audience: 'faculty' } : r)),
-  notifications: saved.notifications.filter((n) => n.audience === 'faculty' || !n.link.startsWith('/funding')),
-})
+const upgrade = (saved: Database): Database => {
+  const fresh = createSeed()
+  // The sample event dashboard needs its activity, which older saved data does not have.
+  const sample = !saved.events && !saved.activities.some((a) => a.id === 'e13') ? fresh.activities.filter((a) => a.id === 'e13') : []
+  return {
+    ...fresh, // Whole areas added later start with their sample records.
+    ...saved,
+    students: saved.students.map((s) => (/^\+91 90000 1[01]\d{3}$/.test(s.phone) ? { ...s, phone: '' } : s)),
+    positions: saved.positions.map((p) => ({ ...p, history: p.history ?? [] })),
+    activities: [...sample, ...saved.activities].map((a) => ({
+      ...a,
+      proposedBy: a.proposedBy ?? (a.status === 'Proposed' ? (a.conductedBy[0] ?? '') : ''),
+      remark: a.remark ?? '',
+      feedback: a.feedback ?? [],
+      reminderReadBy: a.reminderReadBy ?? [],
+    })),
+    // Funding is no longer shown to members, so nothing sent to them may point to it.
+    reminders: saved.reminders.map((r) => (r.id === 'r4' ? { ...r, audience: 'faculty' } : r)),
+    notifications: saved.notifications.filter((n) => n.audience === 'faculty' || !n.link.startsWith('/funding')),
+  }
+}
 
 const saved = read<Database>(DB_KEY)
 let db: Database = saved ? upgrade(saved) : createSeed()
