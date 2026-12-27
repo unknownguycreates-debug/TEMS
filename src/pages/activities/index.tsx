@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { KeyRound, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PageHeader, Panel, StatStrip } from '@/components/common/blocks'
@@ -6,6 +6,7 @@ import { DataTable } from '@/components/common/data-table'
 import { StatusBadge } from '@/components/common/status-badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { openAttendanceForm } from '@/lib/attendance'
 import { ACTIVITY_CATEGORIES } from '@/lib/constants'
 import { fmtDate, fmtTime, relativeDay, useAcademicYear } from '@/lib/dates'
 import { present, recordOf, yearSummary } from '@/lib/metrics'
@@ -33,7 +34,7 @@ export default function Activities() {
   const past = view !== 'planned'
   return (
     <div className="grid grid-cols-1 gap-6">
-      <PageHeader title="Activities" description={`What the branch has conducted and plans to conduct in ${label}.`} actions={<Button onClick={() => openActivityForm({ proposedBy: me?.id, onDone: (id) => navigate(`/activities/${id}`) })}><Plus />{user.manages ? 'Add activity' : 'Propose activity'}</Button>} />
+      <PageHeader title="Activities" description={`What the branch has conducted and plans to conduct in ${label}.`} actions={<>{me && <Button variant="outline" onClick={() => openAttendanceForm(me)}><KeyRound />Mark attendance</Button>}<Button onClick={() => openActivityForm({ proposedBy: me?.id, onDone: (id) => navigate(`/activities/${id}`) })}><Plus />{user.manages ? 'Add activity' : 'Propose activity'}</Button></>} />
       <StatStrip
         stats={[
           { label: 'Conducted', value: y.conducted.length, note: 'By the branch' }, { label: 'Planned', value: y.activities.length - y.conducted.length },

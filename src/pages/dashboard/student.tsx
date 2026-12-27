@@ -1,8 +1,9 @@
-import { Award, Camera } from 'lucide-react'
+import { Award, Camera, KeyRound } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { PageHeader, Panel, PanelLink, RowList, StatStrip } from '@/components/common/blocks'
 import { StatusBadge } from '@/components/common/status-badge'
 import { Button } from '@/components/ui/button'
+import { openAttendanceForm } from '@/lib/attendance'
 import { fmtShort, fmtTime, isUpcoming, relativeDay, useAcademicYear } from '@/lib/dates'
 import { isEligible } from '@/lib/eligibility'
 import { recordOf } from '@/lib/metrics'
@@ -27,7 +28,7 @@ export default function StudentDashboard({ me }: { me: Student }) {
   const unread = items.filter((n) => !isRead(n))
   return (
     <div className="grid grid-cols-1 gap-6">
-      <PageHeader title={`Hello, ${me.name.split(' ')[0]}`} description="Your tasks, activities and opportunities in one place." actions={<Button onClick={() => openAchievementForm(me.id)}><Award />Add achievement</Button>} />
+      <PageHeader title={`Hello, ${me.name.split(' ')[0]}`} description="Your tasks, activities and opportunities in one place." actions={<><Button variant="outline" onClick={() => openAchievementForm(me.id)}><Award />Add achievement</Button><Button onClick={() => openAttendanceForm(me)}><KeyRound />Mark attendance</Button></>} />
       {!me.photo && (
         <div className="bg-secondary flex flex-wrap items-center justify-between gap-3 rounded-lg px-5 py-3.5">
           <p><strong>Your profile has no photo yet.</strong> Add a formal portrait so members can recognise you.</p>

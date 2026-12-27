@@ -11,6 +11,7 @@ import { Member } from '@/components/common/member'
 import { RecordActions, removeRecord } from '@/components/common/record-actions'
 import { StatusBadge } from '@/components/common/status-badge'
 import { Button } from '@/components/ui/button'
+import { openAttendanceForm } from '@/lib/attendance'
 import { fmtDate, fmtTime, isUpcoming } from '@/lib/dates'
 import { inr, plural } from '@/lib/format'
 import { planned, present, spent } from '@/lib/metrics'
@@ -78,7 +79,7 @@ export default function ActivityDetails() {
         badge={<StatusBadge status={a.status === 'Completed' ? 'Conducted' : a.status} />}
         actions={
           <>
-            {a.attendanceCode && mine && mine.attendance !== 'Present' && <Button asChild><Link to="/attendance">Mark my attendance</Link></Button>}
+            {a.attendanceCode && user.student && mine && mine.attendance !== 'Present' && <Button onClick={() => openAttendanceForm(user.student!)}>Mark attendance</Button>}
             {canJoin && (mine ? <Button variant="outline" onClick={cancel}>Cancel registration</Button> : <Button onClick={register}>Register</Button>)}
             {manage && a.status === 'Proposed' && <>{a.proposedBy && <Button variant="outline" asChild><Link to={`/messages/${a.proposedBy}?about=${encodeURIComponent(`/activities/${a.id}`)}`}>Message proposer</Link></Button>}<Button variant="outline" onClick={() => sendBack(a)}>Send back</Button><Button onClick={() => approve(a)}>Approve activity</Button></>}
             {mayRevise && <><Button variant="outline" onClick={remove}>Withdraw</Button><Button onClick={() => openActivityForm({ activity: a, proposedBy: user.id })}>{a.status === 'Returned' ? 'Edit and resubmit' : 'Edit proposal'}</Button></>}
