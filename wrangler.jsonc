@@ -1,6 +1,6 @@
 {
   // Static site on Cloudflare Workers. The name must match the project name in the Cloudflare dashboard.
-  "name": "ieee-tems",
+  "name": "tems",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",

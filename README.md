@@ -90,6 +90,6 @@ src/
 
 ## Put it online
 
-- **Cloudflare, from this repository:** in Workers & Pages, create an application from the GitHub repository. Project name `ieee-tems`, build command `npm run build`, deploy command `npx wrangler deploy`. Settings are in `wrangler.jsonc`. Every push to `main` then goes live.
+- **Cloudflare, from this repository:** in Workers & Pages, create an application from the GitHub repository. Project name `tems`, build command `npm run build`, deploy command `npx wrangler deploy`. Settings are in `wrangler.jsonc`. Every push to `main` then goes live at https://tems.unknownguycreates.workers.dev.
 - **Netlify or Vercel, from a repository:** build command `npm run build`, output folder `dist`. Page links and the no-index header are already configured.
 - **Netlify, by hand:** run `npm run build`, copy `netlify.toml` into `dist`, then drag the `dist` folder onto https://app.netlify.com/drop.
