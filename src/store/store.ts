@@ -175,10 +175,13 @@ export function useCurrentUser(): CurrentUser {
   }, [current, students, staff, positions])
 }
 
-const isFor = (audience: string, user: CurrentUser, { activities, opportunities }: Database) =>
+const isFor = (audience: string, user: Pick<CurrentUser, 'stakeholder' | 'id' | 'student'>, { activities, opportunities }: Database) =>
   audience === 'all' || audience === user.stakeholder || audience === user.id ||
   (audience.startsWith('opportunity:') && !!user.student && opportunities.some((o) => o.id === audience.slice(12) && isEligible(o, user.student!))) ||
   (audience.startsWith('activity:') && !!activities.find((a) => a.id === audience.slice(9))?.participants.some((p) => p.studentId === user.id))
+
+/** The member students a reminder or notification goes to. */
+export const recipientsOf = (audience: string, db: Database) => db.students.filter((s) => isFor(audience, { stakeholder: 'student', id: s.id, student: s }, db))
 
 /** Members registered for an approved activity are reminded the day before. Nobody has to set this up. */
 const automaticReminders = ({ activities }: Database) =>

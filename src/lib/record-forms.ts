@@ -1,9 +1,10 @@
 import { toast } from 'sonner'
 import { openForm } from '@/components/common/dialogs'
+import { openEmail } from '@/components/common/email-dialog'
 import { ACADEMIC_KINDS, ACHIEVEMENT_TYPES, ACTIVITY_CATEGORIES, DEPARTMENTS, FUNDING_TYPES } from '@/lib/constants'
 import { fmtDate, fromToday, today } from '@/lib/dates'
 import { uid } from '@/lib/format'
-import { store } from '@/store/store'
+import { recipientsOf, store } from '@/store/store'
 import type { AcademicDate, Achievement, Activity, Funding, Reminder, Student } from '@/types'
 
 /** Each form adds a record, or edits the record it is given. */
@@ -178,10 +179,16 @@ export function openAcademicForm(d?: AcademicDate, date?: string) {
   })
 }
 
+/** Opens an email drafted from the reminder. Reminders for the Faculty Advisor alone need none. */
+export function emailReminder(r: Reminder) {
+  const to = recipientsOf(r.audience, store.get()).map((s) => s.id)
+  if (to.length) openEmail({ to, template: 'reminder', recordId: r.id })
+}
+
 export function openReminderForm(by: string, r?: Reminder, values?: Partial<Reminder>) {
   openForm({
     title: r ? 'Edit reminder' : 'New reminder',
-    description: 'It appears under the bell of everyone you choose on the day you pick.',
+    description: `It appears under the bell of everyone you choose on the day you pick.${r ? '' : ' An email is then drafted for you to send.'}`,
     submitLabel: r ? 'Save reminder' : 'Set reminder',
     values: r ?? { date: fromToday(1), audience: 'student', ...values },
     fields: [
@@ -192,7 +199,10 @@ export function openReminderForm(by: string, r?: Reminder, values?: Partial<Remi
     ],
     onSubmit: (v) => {
       if (r) store.update('reminders', r.id, { ...v, readBy: [] })
-      else store.add('reminders', { ...(v as Omit<Reminder, 'id'>), by, readBy: [] })
+      else {
+        const created = store.add('reminders', { ...(v as Omit<Reminder, 'id'>), by, readBy: [] })
+        emailReminder(created)
+      }
       toast.success(r ? 'Reminder saved' : v.date <= today() ? 'Reminder sent' : `Reminder set for ${fmtDate(v.date)}`)
     },
   })

@@ -1,11 +1,11 @@
 import { formatDistanceToNow } from 'date-fns'
-import { BellOff, Plus } from 'lucide-react'
+import { BellOff, Mail, Plus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { EmptyState, PageHeader, Panel } from '@/components/common/blocks'
 import { RecordActions, removeRecord } from '@/components/common/record-actions'
 import { Button } from '@/components/ui/button'
 import { fmtDate, relativeDay } from '@/lib/dates'
-import { openReminderForm } from '@/lib/record-forms'
+import { emailReminder, openReminderForm } from '@/lib/record-forms'
 import { cn } from '@/lib/utils'
 import { useCurrentUser, useDB, useNotifications, useStudentLookup, useUpcomingReminders } from '@/store/store'
 
@@ -45,7 +45,7 @@ export default function Reminders() {
                     <p className="text-muted-foreground">{r.body}</p>
                     <p className="mt-1 text-[13px]"><span className="font-medium">{fmtDate(r.date)}</span><span className="text-muted-foreground">, {relativeDay(r.date).toLowerCase()}. {r.automatic ? 'Automatic' : manage ? `To ${audience(r.audience)}` : `From ${r.by}`}{r.automatic && manage && `, to everyone registered`}</span></p>
                   </div>
-                  {manage && !r.automatic && <div className="flex shrink-0"><RecordActions name={r.title} onEdit={() => openReminderForm(user.name, r)} onDelete={() => removeRecord('reminders', r.id, r.title)} /></div>}
+                  {manage && !r.automatic && <div className="flex shrink-0">{r.audience !== 'faculty' && <Button variant="ghost" size="icon-sm" aria-label={`Email ${r.title}`} title="Draft an email" onClick={() => emailReminder(r)}><Mail /></Button>}<RecordActions name={r.title} onEdit={() => openReminderForm(user.name, r)} onDelete={() => removeRecord('reminders', r.id, r.title)} /></div>}
                 </li>
               ))}
             </ul>
