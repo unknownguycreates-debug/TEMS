@@ -37,6 +37,10 @@ Profiles with photos, positions and responsibilities, achievements, activities c
 
 The Faculty Advisor plans sprints and assigns tasks. Students move their cards and upload proof, which is then accepted or sent back. Both decisions are posted in the student's chat. Automatic emails are only previewed. Emails written from a template open in the mail app of the Faculty Advisor.
 
+## Messages
+
+The Faculty Advisor and each student share a private chat. Either side can send text, links to records, and photos, videos or other files of up to 10 MB each.
+
 ## Digital locker
 
 Opportunities stay hidden until the Faculty Advisor verifies them. Eligible members are then notified and can apply. The applicant list downloads as an Excel file. The Resources tab is shared by both logins.

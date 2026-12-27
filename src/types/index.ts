@@ -11,6 +11,8 @@ export interface Entity {
 export interface FileRef {
   /** Key of the stored file. Sample records have none. */
   id?: string
+  /** Media type, such as image/png. */
+  type?: string
   name: string
   size: number
 }
@@ -137,6 +139,7 @@ export interface Message extends Entity {
   /** Read by the other side. */
   read: boolean
   link: { label: string; to: string } | null
+  files?: FileRef[]
 }
 
 export type FundingStatus = 'Open' | 'Applied' | 'Approved' | 'Rejected' | 'Closed'

@@ -6,6 +6,9 @@ export const conversationOf = (studentId: string, db: Database) => db.messages.f
 /** Messages still unread by the given side. */
 export const unreadFor = (side: Stakeholder, db: Database, studentId?: string) => db.messages.filter((m) => m.from !== side && !m.read && (!studentId || m.studentId === studentId))
 
+/** One line for lists and notifications. A message can be files only. */
+export const previewOf = ({ body, files = [] }: Message) => body || (files.length > 1 ? `${files.length} files` : /^(image|video)\//.exec(files[0]?.type ?? '')?.[1].replace('image', 'Photo').replace('video', 'Video') || (files[0]?.name ?? ''))
+
 /** The latest message of every conversation, newest first. */
 export function latestMessages(db: Database): Message[] {
   const latest = new Map<string, Message>()

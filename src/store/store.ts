@@ -7,7 +7,7 @@ import { fmtDate, fmtTime, isUpcoming, today, toISO } from '@/lib/dates'
 import { clearFiles } from '@/lib/files'
 import { uid } from '@/lib/format'
 import { isEligible } from '@/lib/eligibility'
-import { latestMessages, unreadFor } from '@/lib/messages'
+import { latestMessages, previewOf, unreadFor } from '@/lib/messages'
 import type { Collection, Database, Notification, Reminder, Session, Stakeholder, Student } from '@/types'
 
 const DB_KEY = 'sb-portal-db-v2'
@@ -206,7 +206,7 @@ export function useNotifications() {
     // Unread messages show once per conversation, and leave the list when the conversation is opened.
     ...latestMessages({ ...db, messages: unreadFor(user.stakeholder, db) }).map((m) => ({
       id: m.studentId, title: `Message from ${m.from === 'faculty' ? db.staff[0].name : (db.students.find((s) => s.id === m.studentId)?.name ?? 'a member')}`,
-      body: m.body.length > 90 ? `${m.body.slice(0, 90)}...` : m.body, date: m.date, link: `/messages/${m.studentId}`,
+      body: previewOf(m).length > 90 ? `${previewOf(m).slice(0, 90)}...` : previewOf(m), date: m.date, link: `/messages/${m.studentId}`,
       audience: m.from === 'faculty' ? m.studentId : 'faculty', readBy: [] as string[], source: 'messages' as const,
     })),
   ]

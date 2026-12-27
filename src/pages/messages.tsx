@@ -1,18 +1,21 @@
 import { format } from 'date-fns'
-import { ArrowLeft, Link2, MessagesSquare, Search, Send, X } from 'lucide-react'
+import { ArrowLeft, Link2, MessagesSquare, Paperclip, Search, Send, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom'
 import { EmptyState, PageHeader, Person, PersonAvatar } from '@/components/common/blocks'
 import { ContactButtons } from '@/components/common/contact-buttons'
+import { ChatFiles } from '@/components/common/chat-files'
+import { AttachedFiles } from '@/components/common/file-upload'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { conversationOf, latestMessages, unreadFor } from '@/lib/messages'
+import { CHAT_LIMIT_MB, saveFiles } from '@/lib/files'
+import { conversationOf, latestMessages, previewOf, unreadFor } from '@/lib/messages'
 import { cn } from '@/lib/utils'
 import { NotFound } from '@/pages/not-found'
 import { store, useCurrentUser, useDB, useStudentLookup } from '@/store/store'
-import type { Student } from '@/types'
+import type { FileRef, Student } from '@/types'
 
 const time = (iso: string) => format(new Date(iso), 'd MMM, h:mm a')
 
@@ -54,7 +57,7 @@ function ConversationList({ className }: { className?: string }) {
             return (
               <li key={s.id}>
                 <NavLink to={`/messages/${s.id}`} className={({ isActive }) => cn('focus-visible:ring-ring flex items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-inset', isActive ? 'bg-secondary' : 'hover:bg-muted')}>
-                  <Person name={s.name} photo={s.photo} detail={last ? `${last.from === 'faculty' ? 'You: ' : ''}${last.body}` : `${s.department}, year ${s.year}`} />
+                  <Person name={s.name} photo={s.photo} detail={last ? `${last.from === 'faculty' ? 'You: ' : ''}${previewOf(last)}` : `${s.department}, year ${s.year}`} />
                   {unread > 0 && <span className="bg-primary text-primary-foreground flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-semibold">{unread}<span className="sr-only"> unread</span></span>}
                 </NavLink>
               </li>
@@ -72,6 +75,9 @@ function Conversation({ student }: { student: Student }) {
   const [params, setParams] = useSearchParams()
   const [draft, setDraft] = useState('')
   const [linked, setLinked] = useState(params.get('about') ?? '')
+  const [files, setFiles] = useState<FileRef[]>([])
+  const [over, setOver] = useState(false)
+  const picker = useRef<HTMLInputElement>(null)
   const end = useRef<HTMLDivElement>(null)
   const messages = conversationOf(student.id, db)
   const unread = unreadFor(stakeholder, db, student.id).length
@@ -99,11 +105,16 @@ function Conversation({ student }: { student: Student }) {
     setLinked(to)
     if (params.has('about')) setParams({}, { replace: true })
   }
+  const addFiles = async (list: Iterable<File>) => {
+    const saved = await saveFiles(list, CHAT_LIMIT_MB)
+    setFiles((now) => [...now, ...saved])
+  }
   const send = () => {
     const body = draft.trim()
-    if (!body) return
-    store.add('messages', { studentId: student.id, from: stakeholder, body, date: new Date().toISOString(), read: false, link: link ?? null })
+    if (!body && !files.length) return
+    store.add('messages', { studentId: student.id, from: stakeholder, body, date: new Date().toISOString(), read: false, link: link ?? null, files })
     setDraft('')
+    setFiles([])
     attach('')
   }
   const onKeyDown = (e: KeyboardEvent) => {
@@ -129,7 +140,8 @@ function Conversation({ student }: { student: Student }) {
               {!mine && <PersonAvatar name={manages ? student.name : advisor.name} photo={manages ? student.photo : advisor.photo} />}
               <div className={cn('flex max-w-[80%] flex-col md:max-w-lg', mine ? 'items-end' : 'items-start')}>
                 <div className={cn('rounded-lg px-3.5 py-2.5', mine ? 'bg-primary text-primary-foreground' : 'bg-muted')}>
-                  <p className="break-words whitespace-pre-wrap">{m.body}</p>
+                  {!!m.files?.length && <ChatFiles files={m.files} />}
+                  {m.body && <p className={cn('break-words whitespace-pre-wrap', m.files?.length && 'mt-2')}>{m.body}</p>}
                   {m.link && <Link to={m.link.to} className={cn('mt-2 flex items-center gap-1.5 border-t pt-2 font-medium underline underline-offset-2', mine ? 'border-white/30' : 'text-primary')}><Link2 className="size-4 shrink-0" aria-hidden />{m.link.label}</Link>}
                 </div>
                 <p className="text-muted-foreground mt-1 text-xs"><span className="sr-only">{mine ? 'You, ' : `${manages ? student.name : advisor.name}, `}</span>{time(m.date)}{mine && i === messages.length - 1 && (m.read ? '. Read' : '. Not read yet')}</p>
@@ -139,15 +151,26 @@ function Conversation({ student }: { student: Student }) {
         }) : <EmptyState icon={MessagesSquare} title="No messages yet" body={manages ? `Write the first message to ${student.name.split(' ')[0]}.` : 'Ask the Faculty Advisor anything about your activities or records.'} />}
         <div ref={end} />
       </div>
-      <form className="border-t p-3" onSubmit={(e) => (e.preventDefault(), send())}>
+      <form
+        className={cn('border-t p-3', over && 'bg-accent')}
+        onSubmit={(e) => (e.preventDefault(), send())}
+        onDragOver={(e) => (e.preventDefault(), setOver(true))}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => (e.preventDefault(), setOver(false), addFiles(Array.from(e.dataTransfer.files)))}
+      >
+        <AttachedFiles files={files} onRemove={(i) => setFiles(files.filter((_, k) => k !== i))} className="mb-2 max-h-32 overflow-y-auto" />
         {link && <div className="bg-secondary mb-2 flex items-center gap-2 rounded-md px-3 py-1.5 text-[13px]"><Link2 className="size-4 shrink-0" aria-hidden /><span className="min-w-0 flex-1 truncate font-medium">{link.label}</span><Button type="button" variant="ghost" size="icon-xs" aria-label="Remove link" onClick={() => attach('')}><X /></Button></div>}
-        <Textarea aria-label="Message" placeholder="Write a message" rows={2} maxLength={1000} className="max-h-32 min-h-16 resize-none" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKeyDown} />
+        <Textarea aria-label="Message" placeholder="Write a message" rows={2} maxLength={1000} className="max-h-32 min-h-16 resize-none" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKeyDown} onPaste={(e) => e.clipboardData.files.length > 0 && (e.preventDefault(), addFiles(Array.from(e.clipboardData.files)))} />
         <div className="mt-2 flex items-center justify-between gap-2">
-          <Select value={linked} onValueChange={attach}>
-            <SelectTrigger aria-label="Link a record" className="h-9"><Link2 className="size-4" aria-hidden />Link a record</SelectTrigger>
-            <SelectContent className="max-w-[calc(100vw-2rem)]">{records.map((r) => <SelectItem key={r.to} value={r.to}>{r.label}</SelectItem>)}</SelectContent>
-          </Select>
-          <Button type="submit" disabled={!draft.trim()}><Send />Send</Button>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <input ref={picker} type="file" multiple hidden aria-label="Photos, videos or files" onChange={(e) => (addFiles(Array.from(e.target.files ?? [])), (e.target.value = ''))} />
+            <Button type="button" variant="outline" title={`Up to ${CHAT_LIMIT_MB} MB for each file`} onClick={() => picker.current?.click()}><Paperclip />Attach</Button>
+            <Select value={linked} onValueChange={attach}>
+              <SelectTrigger aria-label="Link a record" className="h-9"><Link2 className="size-4" aria-hidden />Link a record</SelectTrigger>
+              <SelectContent className="max-w-[calc(100vw-2rem)]">{records.map((r) => <SelectItem key={r.to} value={r.to}>{r.label}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <Button type="submit" disabled={!draft.trim() && !files.length}><Send />Send</Button>
         </div>
       </form>
     </section>

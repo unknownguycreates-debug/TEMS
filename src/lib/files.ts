@@ -1,7 +1,9 @@
+import { toast } from 'sonner'
 import { uid } from '@/lib/format'
 import type { FileRef } from '@/types'
 
-const MAX_BYTES = 25 * 1024 * 1024
+const RECORD_LIMIT_MB = 25
+export const CHAT_LIMIT_MB = 10
 /** Only these open in a tab. Anything else is downloaded, so an uploaded web page can never run inside the portal. */
 const VIEWABLE = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'image/gif']
 
@@ -28,19 +30,32 @@ async function run<T>(mode: IDBTransactionMode, action: (files: IDBObjectStore) 
 }
 
 /** Uploads stay in this browser, next to the rest of the demo data. */
-export async function saveFile(file: File): Promise<FileRef> {
-  if (file.size > MAX_BYTES) throw new Error(`${file.name} is larger than 25 MB.`)
+async function saveFile(file: File): Promise<FileRef> {
   const id = uid('file')
   await run('readwrite', (files) => files.put(file, id))
-  return { id, name: file.name, size: file.size }
+  return { id, name: file.name, size: file.size, type: file.type }
 }
 
+/** Saves what fits the limit for each file, and says which files were left out. */
+export async function saveFiles(list: Iterable<File>, limitMb = RECORD_LIMIT_MB) {
+  const saved: FileRef[] = []
+  for (const file of list) {
+    if (file.size > limitMb * 1024 * 1024) toast.error(`${file.name} is larger than ${limitMb} MB, so it was not added.`)
+    else await saveFile(file).then((ref) => saved.push(ref), () => toast.error(`This browser could not store ${file.name}.`))
+  }
+  return saved
+}
+
+export const readFile = async ({ id }: FileRef) => (id ? run<Blob | undefined>('readonly', (files) => files.get(id)) : undefined)
+
+export const canPreview = ({ id, type = '' }: FileRef) => !!id && (/^(video|audio)\//.test(type) || (type.startsWith('image/') && VIEWABLE.includes(type)))
+
 /** Returns false for sample records, which have a name but no file behind them. */
-export async function openFile({ id, name }: FileRef) {
-  const file = id ? await run<Blob | undefined>('readonly', (files) => files.get(id)) : undefined
+export async function openFile(ref: FileRef) {
+  const file = await readFile(ref)
   if (!file) return false
   const url = URL.createObjectURL(file)
-  if (!VIEWABLE.includes(file.type) || !window.open(url, '_blank')) Object.assign(document.createElement('a'), { href: url, download: name }).click()
+  if (!VIEWABLE.includes(file.type) || !window.open(url, '_blank')) Object.assign(document.createElement('a'), { href: url, download: ref.name }).click()
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
   return true
 }

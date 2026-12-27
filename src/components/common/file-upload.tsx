@@ -2,7 +2,7 @@ import { FileText, Upload, X } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { openFile, saveFile } from '@/lib/files'
+import { openFile, saveFiles } from '@/lib/files'
 import { fileSize } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { FileRef } from '@/types'
@@ -13,9 +13,7 @@ export function FileUpload({ files, onChange, id, hint = 'PDF, image or document
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
   const take = async (list: FileList | null) => {
-    const results = await Promise.allSettled(Array.from(list ?? [], saveFile))
-    results.forEach((r) => r.status === 'rejected' && toast.error(r.reason instanceof Error && r.reason.message.includes('25 MB') ? r.reason.message : 'This browser could not store the file.'))
-    const saved = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
+    const saved = await saveFiles(Array.from(list ?? []))
     if (saved.length) onChange([...files, ...saved])
   }
   return (
@@ -36,7 +34,7 @@ export function FileUpload({ files, onChange, id, hint = 'PDF, image or document
   )
 }
 
-const view = (f: FileRef) =>
+export const viewFile = (f: FileRef) =>
   openFile(f).then(
     (found) => !found && toast.info(f.id ? 'This file is no longer stored in this browser.' : 'This is a sample record, so there is no file to open.'),
     () => toast.error('The file could not be opened.'),
@@ -47,9 +45,9 @@ export function AttachedFiles({ files, onRemove, className }: { files: FileRef[]
   return (
     <ul className={cn('grid gap-1.5', className)}>
       {files.map((f, i) => (
-        <li key={`${f.name}-${i}`} className="bg-muted/60 flex items-center gap-2 rounded-md px-3 py-1.5">
+        <li key={`${f.name}-${i}`} className="bg-muted/60 text-foreground flex items-center gap-2 rounded-md px-3 py-1.5">
           <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
-          <button type="button" className="focus-visible:ring-ring min-w-0 flex-1 truncate rounded-sm text-left outline-none hover:underline focus-visible:ring-2" onClick={() => view(f)}>{f.name}</button>
+          <button type="button" className="focus-visible:ring-ring min-w-0 flex-1 truncate rounded-sm text-left outline-none hover:underline focus-visible:ring-2" onClick={() => viewFile(f)}>{f.name}</button>
           <span className="text-muted-foreground shrink-0 text-xs">{fileSize(f.size)}</span>
           {onRemove && <Button type="button" variant="ghost" size="icon-xs" aria-label={`Remove ${f.name}`} onClick={() => onRemove(i)}><X /></Button>}
         </li>
