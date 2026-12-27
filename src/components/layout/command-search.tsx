@@ -27,10 +27,10 @@ export function CommandSearch({ open, onOpenChange }: { open: boolean; onOpenCha
     { heading: 'Activities', rows: db.activities.filter((a) => a.status !== 'Returned').map((a) => ({ id: a.id, title: a.title, detail: fmtDate(a.date), to: `/activities/${a.id}` })) },
     { heading: 'Tasks', rows: db.tasks.filter((t) => user.manages || t.studentId === user.id).map((t) => ({ id: t.id, title: t.title, detail: t.status, to: `/tasks/${t.id}` })) },
     { heading: 'Opportunities', rows: db.opportunities.filter((o) => user.manages || o.status === 'Verified').map((o) => ({ id: o.id, title: o.title, detail: o.provider, to: `/locker/${o.id}` })) },
-    { heading: 'Funding', rows: db.funding.map((f) => ({ id: f.id, title: f.title, detail: f.provider, to: `/funding/${f.id}` })) },
+    { heading: 'Funding', rows: (user.manages ? db.funding : []).map((f) => ({ id: f.id, title: f.title, detail: f.provider, to: `/funding/${f.id}` })) },
   ]
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} title="Search the portal" description="Find pages, members, activities and funding">
+    <CommandDialog open={open} onOpenChange={onOpenChange} title="Search the portal" description="Find pages, members, activities and tasks">
       <CommandInput placeholder="Search pages, members and activities" />
       <CommandList>
         <CommandEmpty>No results. Try a shorter word.</CommandEmpty>

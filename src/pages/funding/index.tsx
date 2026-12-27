@@ -12,18 +12,17 @@ import { inr, inrShort, pct, sum } from '@/lib/format'
 import { planned, spent, yearSummary } from '@/lib/metrics'
 import { openFundingForm } from '@/lib/record-forms'
 import { cn } from '@/lib/utils'
-import { useCurrentUser, useDB } from '@/store/store'
+import { useDB } from '@/store/store'
 
 export default function FundingPage({ view = 'funding' }: { view?: 'funding' | 'budgets' }) {
   const db = useDB()
-  const manage = useCurrentUser().manages
   const navigate = useNavigate()
   const { inYear } = useAcademicYear()
   const y = yearSummary(db, inYear)
   const budgeted = y.activities.filter((a) => a.budget.length)
   return (
     <div className="grid grid-cols-1 gap-6">
-      <PageHeader title="Funding" description="Money for the branch itself: grants, sponsors and institute funds, and how it is spent on activities." actions={manage && <Button onClick={() => openFundingForm()}><Plus />Add funding</Button>} />
+      <PageHeader title="Funding" description="Money for the branch itself: grants, sponsors and institute funds, and how it is spent on activities." actions={<Button onClick={() => openFundingForm()}><Plus />Add funding</Button>} />
       <StatStrip stats={[{ label: 'Open to apply', value: y.funding.filter((f) => f.status === 'Open' && isUpcoming(f.deadline)).length }, { label: 'Received', value: inrShort(y.received) }, { label: 'Used', value: inrShort(y.used), note: `${pct(y.used, y.received)}% of received` }, { label: 'Activity budgets', value: inrShort(sum(budgeted, planned)), note: `${inrShort(sum(budgeted, spent))} spent` }]} />
       <RouteTabs label="Funding views" tabs={[{ to: '/funding', label: 'Grants and sponsors', end: true }, { to: '/funding/budgets', label: 'Activity budgets' }]} />
       {view === 'funding' ? (
@@ -42,7 +41,7 @@ export default function FundingPage({ view = 'funding' }: { view?: 'funding' | '
               { header: 'Deadline', cell: (f) => <span className="whitespace-nowrap">{fmtDate(f.deadline)}{isUpcoming(f.deadline) && <span className={cn('block text-xs', daysUntil(f.deadline) <= 7 ? 'text-destructive font-semibold' : 'text-muted-foreground')}>{relativeDay(f.deadline)}</span>}</span>, sort: (f) => f.deadline },
               { header: 'Status', cell: (f) => <StatusBadge status={f.status} />, sort: (f) => FUNDING_STATUSES.indexOf(f.status) },
             ]}
-            rowActions={manage ? (f) => <RecordActions name={f.title} onEdit={() => openFundingForm(f)} onDelete={() => removeRecord('funding', f.id, f.title)} /> : undefined}
+            rowActions={(f) => <RecordActions name={f.title} onEdit={() => openFundingForm(f)} onDelete={() => removeRecord('funding', f.id, f.title)} />}
           />
         </Panel>
       ) : (

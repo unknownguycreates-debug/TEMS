@@ -248,7 +248,7 @@ export function createSeed(): Database {
       reminder('r1', 'Hackathon readiness meeting', 'Conference Room, Block A at 4:00 PM. Bring your team status.', 2, 'student', 'Aarav Sharma'),
       reminder('r2', 'Hackathon sponsor deadline', 'The sponsor needs the final deck before the application closes.', 3, 's4', 'Prof. Vivek Kulkarni'),
       reminder('r3', 'Add your profile photo', 'Upload a formal portrait to your profile this week.', 0, 'student', 'Kabir Singh'),
-      reminder('r4', 'Activity grant closes tomorrow', 'Check the budget and submit the Student Branch Activity Grant.', 10, 'all', 'Prof. Vivek Kulkarni'),
+      reminder('r4', 'Activity grant closes tomorrow', 'Check the budget and submit the Student Branch Activity Grant.', 10, 'faculty', 'Prof. Vivek Kulkarni'),
       reminder('r5', 'Practical examinations start next week', 'Finish lab records before the examinations begin.', 12, 'student', 'Rohan Verma'),
     ],
     notifications: [

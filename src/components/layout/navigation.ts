@@ -19,9 +19,9 @@ const SHARED = [
   item('/calendar', 'Academic Calendar', CalendarDays),
   item('/reminders', 'Reminders', Bell),
   item('/messages', 'Messages', MessagesSquare),
-  item('/funding', 'Funding', Banknote),
 ]
+const FUNDING = item('/funding', 'Funding', Banknote)
 
-/** Both stakeholders see the same areas. Only the Faculty Advisor can manage records. */
-export const navigationFor = (user: CurrentUser) => (user.student ? [DASHBOARD, PROFILE, ...SHARED] : [DASHBOARD, ...SHARED])
+/** Every member student sees the same areas. Funding is for the Faculty Advisor only. */
+export const navigationFor = (user: CurrentUser) => (user.student ? [DASHBOARD, PROFILE, ...SHARED] : [DASHBOARD, ...SHARED, FUNDING])
 export const allNavItems = (user: CurrentUser) => (user.student ? navigationFor(user) : [...navigationFor(user), PROFILE])
