@@ -166,7 +166,7 @@ function Conversation({ student }: { student: Student }) {
             <input ref={picker} type="file" multiple hidden aria-label="Photos, videos or files" onChange={(e) => (addFiles(Array.from(e.target.files ?? [])), (e.target.value = ''))} />
             <Button type="button" variant="outline" title={`Up to ${CHAT_LIMIT_MB} MB for each file`} onClick={() => picker.current?.click()}><Paperclip />Attach</Button>
             <Select value={linked} onValueChange={attach}>
-              <SelectTrigger aria-label="Link a record" className="h-9"><Link2 className="size-4" aria-hidden />Link a record</SelectTrigger>
+              <SelectTrigger aria-label="Link a record" className="h-9"><Link2 className="size-4" aria-hidden />Link<span className="hidden sm:inline"> a record</span></SelectTrigger>
               <SelectContent className="max-w-[calc(100vw-2rem)]">{records.map((r) => <SelectItem key={r.to} value={r.to}>{r.label}</SelectItem>)}</SelectContent>
             </Select>
           </div>
