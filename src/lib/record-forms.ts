@@ -68,7 +68,7 @@ export function openPositionForm(student: Student) {
       const next = positions.find((p) => p.id === positionId)
       if (next && next.holderId !== student.id) {
         setHolder(next.id, student.id, since)
-        store.notify({ title: `You are now ${next.name}`, body: next.summary, audience: student.id, link: '/positions' })
+        store.notify({ title: `You are now ${next.name}`, body: next.summary, audience: student.id, link: '/profile' })
       }
       toast.success(next ? `${student.name} is ${next.name}` : `${student.name} holds no position`)
     },

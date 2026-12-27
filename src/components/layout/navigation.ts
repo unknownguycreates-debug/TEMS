@@ -1,4 +1,4 @@
-import { Award, Banknote, Bell, CalendarCheck, CalendarDays, LayoutDashboard, MessagesSquare, UserCheck, UserRound, Users, type LucideIcon } from 'lucide-react'
+import { Award, Banknote, Bell, CalendarCheck, CalendarDays, LayoutDashboard, MessagesSquare, UserRound, Users, type LucideIcon } from 'lucide-react'
 import type { CurrentUser } from '@/store/store'
 
 export interface NavItem {
@@ -10,9 +10,8 @@ const item = (to: string, label: string, icon: LucideIcon): NavItem => ({ to, la
 
 const DASHBOARD = item('/dashboard', 'Dashboard', LayoutDashboard)
 const PROFILE = item('/profile', 'My Profile', UserRound)
-const MEMBERS = item('/members', 'Member Profiles', Users)
-const POSITIONS = item('/positions', 'Positions', UserCheck)
 const SHARED = [
+  item('/members', 'Member Profiles', Users),
   item('/achievements', 'Achievements', Award),
   item('/activities', 'Activities', CalendarCheck),
   item('/calendar', 'Academic Calendar', CalendarDays),
@@ -21,6 +20,6 @@ const SHARED = [
   item('/funding', 'Funding', Banknote),
 ]
 
-/** Every member student sees the same menu. The Faculty Advisor sets positions on member profiles, so has no Positions page. */
-export const navigationFor = (user: CurrentUser) => (user.student ? [DASHBOARD, PROFILE, MEMBERS, POSITIONS, ...SHARED] : [DASHBOARD, MEMBERS, ...SHARED])
+/** Both stakeholders see the same areas. Only the Faculty Advisor can manage records. */
+export const navigationFor = (user: CurrentUser) => (user.student ? [DASHBOARD, PROFILE, ...SHARED] : [DASHBOARD, ...SHARED])
 export const allNavItems = (user: CurrentUser) => (user.student ? navigationFor(user) : [...navigationFor(user), PROFILE])

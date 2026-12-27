@@ -105,7 +105,6 @@ export function ProfileView({ student: s }: { student: Student }) {
         <Panel title="Details">
           <Facts columns={1} items={[['Member since', fmtDate(s.joined)], ...((own || staff ? [['College ID', s.enrollment], ['IEEE member number', s.ieeeNo], ['Email', s.email], ['Phone', s.phone]] : []) as [string, string][])]} />
           {staff && <div className="mt-5"><ContactButtons student={s} /></div>}
-          {!staff && positions.length > 0 && <Link to="/positions" className="text-primary mt-5 inline-block font-medium hover:underline">See the whole committee</Link>}
         </Panel>
       </div>
     </div>

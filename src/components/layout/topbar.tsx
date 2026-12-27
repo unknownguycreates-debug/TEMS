@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils'
 import { signIn, signOut, store, useCurrentUser, useDB, useNotifications } from '@/store/store'
 
 const TITLES: Record<string, string> = {
-  dashboard: 'Dashboard', profile: 'My Profile', members: 'Member Profiles', positions: 'Positions', achievements: 'Achievements',
+  dashboard: 'Dashboard', profile: 'My Profile', members: 'Member Profiles', achievements: 'Achievements',
   activities: 'Activities', calendar: 'Academic Calendar', reminders: 'Reminders', messages: 'Messages', funding: 'Funding',
 }
 

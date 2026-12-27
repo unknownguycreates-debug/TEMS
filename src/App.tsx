@@ -11,7 +11,6 @@ const Dashboard = lazy(() => import('@/pages/dashboard'))
 const Members = lazy(() => import('@/pages/members'))
 const MemberProfile = lazy(() => import('@/pages/members/member-profile'))
 const MyProfile = lazy(() => import('@/pages/my-profile'))
-const Positions = lazy(() => import('@/pages/positions'))
 const Achievements = lazy(() => import('@/pages/achievements'))
 const Activities = lazy(() => import('@/pages/activities'))
 const ActivityDetails = lazy(() => import('@/pages/activities/activity-details'))
@@ -33,7 +32,7 @@ const router = createBrowserRouter([
       { path: 'members', element: <Members /> },
       { path: 'members/:id', element: <MemberProfile /> },
       { path: 'profile', element: <MyProfile /> },
-      { path: 'positions', element: <Positions /> },
+      { path: 'positions', element: <Navigate to="/profile" replace /> },
       { path: 'achievements', element: <Achievements /> },
       { path: 'activities', element: <Activities /> },
       { path: 'activities/:id', element: <ActivityDetails /> },
