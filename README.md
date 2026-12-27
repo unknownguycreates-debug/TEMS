@@ -15,12 +15,13 @@ Open the address it prints, usually http://localhost:5173. `npm run build` makes
 
 ## Demo users
 
-There are two logins on the sign-in page:
+The sign-in page has two logins, and an event login:
 
 - **Faculty Advisor** manages every record: activities, event dashboards, attendance, achievements, positions (on member profiles), the calendar, reminders, funding and reports.
 - **Member Student** has a profile, activities, achievements and reminders. Every member sees the same dashboard and menu, without Funding. Members on an event team also see Event Dashboards. A position such as Chairperson or Treasurer shows on the profile and unlocks nothing extra.
+- **Event login** is for members on an event team. They enter their college ID and land in that event's dashboard, with the same access as Member Student. Anyone else sees a message to ask the Faculty Advisor.
 
-Member Student opens one sample profile. Use the account menu to switch between the two logins or reset the demo data.
+Member Student opens one sample profile. Use the account menu to switch between Faculty Advisor and Member Student or reset the demo data.
 
 ## What it covers
 

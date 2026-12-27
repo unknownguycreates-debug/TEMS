@@ -8,7 +8,7 @@ import type { AttendanceSession, Student } from '@/types'
 // Letters and digits that look or sound alike, such as O and 0, are left out because the code is read aloud and typed.
 const SYMBOLS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(6)), (n) => SYMBOLS[n % SYMBOLS.length]).join('')
-const clean = (text: string) => text.replace(/\s/g, '').toUpperCase()
+export const clean = (text: string) => text.replace(/\s/g, '').toUpperCase()
 
 export const presentIn = (s: AttendanceSession) => s.members.filter((m) => m.status === 'Present').length
 export const absentIn = (s: AttendanceSession) => s.members.filter((m) => m.status === 'Absent').length
