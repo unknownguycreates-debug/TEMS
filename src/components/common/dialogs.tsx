@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { profileLink, type ProfileSite } from '@/lib/profile-links'
 import { cn } from '@/lib/utils'
 import type { FileRef } from '@/types'
 
@@ -19,12 +20,14 @@ type Option = string | { value: string; label: string }
 export interface Field {
   name: string
   label: string
-  type?: 'text' | 'textarea' | 'number' | 'date' | 'time' | 'email' | 'url' | 'select' | 'checks' | 'switch' | 'files'
+  type?: 'text' | 'textarea' | 'number' | 'date' | 'time' | 'email' | 'url' | 'select' | 'checks' | 'switch' | 'files' | 'profile'
   options?: readonly Option[]
   optional?: boolean
   /** Take half the row on wider screens. */
   half?: boolean
   hint?: string
+  /** For a profile field: the site the profile is on. */
+  site?: ProfileSite
   max?: number
 }
 // Values come from a field list chosen at run time, so callers narrow them at the point of use.
@@ -78,6 +81,8 @@ function ruleFor(f: Field): z.ZodType {
       const url = z.url({ protocol: /^https?$/, error: 'Enter a full link that starts with https://' })
       return f.optional ? z.union([z.literal(''), url]) : url
     }
+    case 'profile':
+      return z.string().trim().refine((v) => !v || profileLink(f.site!, v), `Enter a ${f.site} profile link or username`).transform((v) => v && profileLink(f.site!, v))
     case 'checks':
       return f.optional ? z.array(z.string()) : z.array(z.string()).min(1, `Choose at least one ${f.label.toLowerCase()}`)
     case 'files':
@@ -176,7 +181,7 @@ function FormBody({ config }: { config: FormConfig }) {
                     if (f.type === 'switch')
                       return <label className="flex items-center gap-3"><Switch {...a11y} checked={field.value} onCheckedChange={field.onChange} /><span className="font-medium">{f.label}</span></label>
                     if (f.type === 'files') return <FileUpload id={id} files={field.value as FileRef[]} onChange={field.onChange} />
-                    return <Input {...field} {...a11y} type={f.type ?? 'text'} inputMode={f.type === 'number' ? 'numeric' : undefined} />
+                    return <Input {...field} {...a11y} type={f.type === 'profile' ? 'text' : (f.type ?? 'text')} inputMode={f.type === 'number' ? 'numeric' : undefined} />
                   }}
                 />
                 {error ? <p id={`${id}-error`} role="alert" className="text-destructive text-[13px]">{error}</p> : f.hint && <p id={`${id}-hint`} className="text-muted-foreground text-[13px]">{f.hint}</p>}

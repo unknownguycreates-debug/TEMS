@@ -6,6 +6,7 @@ import { EmptyState, PageHeader, Person, PersonAvatar } from '@/components/commo
 import { ContactButtons } from '@/components/common/contact-buttons'
 import { ChatFiles } from '@/components/common/chat-files'
 import { AttachedFiles } from '@/components/common/file-upload'
+import { ProfileLinks } from '@/components/common/profile-links'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
@@ -130,7 +131,7 @@ function Conversation({ student }: { student: Student }) {
           {manages && <Button variant="ghost" size="icon-sm" className="-ml-2 lg:hidden" asChild><Link to="/messages" aria-label="All conversations"><ArrowLeft /></Link></Button>}
           {manages ? <Link to={`/members/${student.id}`} className="min-w-0 hover:underline"><Person name={student.name} photo={student.photo} detail={`${student.department}, year ${student.year}`} /></Link> : <Person name={advisor.name} photo={advisor.photo} detail={advisor.title} />}
         </div>
-        {manages && <ContactButtons student={student} draft={draft} />}
+        {manages ? <ContactButtons student={student} draft={draft} /> : <ProfileLinks person={advisor} />}
       </header>
       <div role="log" aria-label="Messages" tabIndex={0} className="relative min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 outline-none">
         {messages.length ? messages.map((m, i) => {

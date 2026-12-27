@@ -24,6 +24,9 @@ interface Person extends Entity {
   /** Portrait as a small JPEG data URL, or empty until one is uploaded. */
   photo: string
   about: string
+  /** Full profile links. */
+  github?: string
+  linkedin?: string
 }
 
 export interface Student extends Person {

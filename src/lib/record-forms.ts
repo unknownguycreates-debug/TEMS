@@ -1,5 +1,5 @@
 import { toast } from 'sonner'
-import { openForm } from '@/components/common/dialogs'
+import { openForm, type Field } from '@/components/common/dialogs'
 import { openEmail } from '@/components/common/email-dialog'
 import { upcomingEvents } from '@/lib/calendar-email'
 import { ACADEMIC_KINDS, ACHIEVEMENT_TYPES, ACTIVITY_CATEGORIES, DEPARTMENTS, FUNDING_TYPES } from '@/lib/constants'
@@ -12,6 +12,11 @@ import type { AcademicDate, Achievement, Activity, Funding, Reminder, Student } 
 
 export const studentOptions = () => store.get().students.map((s) => ({ value: s.id, label: s.name }))
 const nameOf = (id: string) => store.get().students.find((s) => s.id === id)?.name ?? ''
+
+const PROFILE_FIELDS: Field[] = [
+  { name: 'github', label: 'GitHub', type: 'profile', site: 'GitHub', half: true, optional: true, hint: 'Link or username' },
+  { name: 'linkedin', label: 'LinkedIn', type: 'profile', site: 'LinkedIn', half: true, optional: true, hint: 'Link or username' },
+]
 
 export function openStudentForm(s?: Student) {
   openForm({
@@ -28,6 +33,7 @@ export function openStudentForm(s?: Student) {
       { name: 'phone', label: 'Phone', half: true, optional: true },
       { name: 'ieeeNo', label: 'IEEE member number', half: true, optional: true },
       { name: 'joined', label: 'Member since', type: 'date', half: true },
+      ...PROFILE_FIELDS,
       { name: 'about', label: 'About', type: 'textarea', optional: true },
     ],
     onSubmit: (v) => {
@@ -39,11 +45,17 @@ export function openStudentForm(s?: Student) {
   })
 }
 
-export const openOwnDetailsForm = (person: { email: string; phone: string; about: string }, save: (v: { email: string; phone: string; about: string }) => void) =>
+type OwnDetails = Pick<Student, 'email' | 'phone' | 'about' | 'github' | 'linkedin'>
+export const openOwnDetailsForm = (person: OwnDetails, save: (v: OwnDetails) => void) =>
   openForm({
     title: 'Edit my details', submitLabel: 'Save details', values: person,
-    fields: [{ name: 'email', label: 'College email', type: 'email', half: true }, { name: 'phone', label: 'Phone', half: true, optional: true }, { name: 'about', label: 'About', type: 'textarea', optional: true }],
-    onSubmit: (v) => (save(v as { email: string; phone: string; about: string }), toast.success('Your details are saved')),
+    fields: [
+      { name: 'email', label: 'College email', type: 'email', half: true },
+      { name: 'phone', label: 'Phone', half: true, optional: true },
+      ...PROFILE_FIELDS,
+      { name: 'about', label: 'About', type: 'textarea', optional: true },
+    ],
+    onSubmit: (v) => (save(v as OwnDetails), toast.success('Your details are saved')),
   })
 
 /** Changes who holds a position and keeps the outgoing holder in its history. Pass an empty id to leave it vacant. */

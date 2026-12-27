@@ -24,7 +24,7 @@ Member Student opens one sample profile. Use the account menu to switch between 
 
 ## What it covers
 
-Profiles with photos, positions and responsibilities, achievements, activities conducted and attended, the academic calendar, reminders and notifications, funding (Faculty Advisor only), and private messages between the Faculty Advisor and each student.
+Profiles with photos, GitHub and LinkedIn links, positions and responsibilities, achievements, activities conducted and attended, the academic calendar, reminders and notifications, funding (Faculty Advisor only), and private messages between the Faculty Advisor and each student.
 
 ## Activity flow
 

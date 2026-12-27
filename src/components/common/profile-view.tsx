@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { Facts, Panel, Portrait, RowList } from '@/components/common/blocks'
 import { ContactButtons } from '@/components/common/contact-buttons'
 import { PhotoUpload } from '@/components/common/photo-upload'
+import { ProfileLinks } from '@/components/common/profile-links'
 import { StatusBadge } from '@/components/common/status-badge'
 import { VerifyActions } from '@/components/common/verify-actions'
 import { AttachedFiles } from '@/components/common/file-upload'
@@ -18,7 +19,7 @@ import type { Student } from '@/types'
 const byDate = <T extends { date: string }>(rows: T[]) => [...rows].sort((a, b) => b.date.localeCompare(a.date))
 
 /** Photo, name and headline facts at the top of every profile. */
-export function ProfileHeader({ name, photo, role, detail, about, controls, action }: { name: string; photo: string; role: string; detail: string; about: string; controls?: ReactNode; action?: ReactNode }) {
+export function ProfileHeader({ name, photo, role, detail, about, links, controls, action }: { name: string; photo: string; role: string; detail: string; about: string; links?: ReactNode; controls?: ReactNode; action?: ReactNode }) {
   return (
     <section className="bg-card flex flex-col gap-6 rounded-lg border p-5 sm:flex-row sm:p-6">
       <div className="grid w-40 shrink-0 content-start gap-3">
@@ -30,6 +31,7 @@ export function ProfileHeader({ name, photo, role, detail, about, controls, acti
           <h1 className="text-2xl font-semibold tracking-tight">{name}</h1>
           <p className="text-primary mt-1 text-base font-medium">{role}</p>
           <p className="text-muted-foreground">{detail}</p>
+          {links}
         </div>
         {action}
         {about && <p className="w-full max-w-2xl text-base leading-relaxed">{about}</p>}
@@ -56,6 +58,7 @@ export function ProfileView({ student: s }: { student: Student }) {
         name={s.name} photo={s.photo} about={s.about}
         role={positions.map((p) => p.name).join(', ') || 'Member'}
         detail={`${s.department}, year ${s.year}`}
+        links={<ProfileLinks person={s} className="mt-2.5" />}
         controls={(own || staff) && <PhotoUpload photo={s.photo} onChange={(photo) => patch({ photo })} />}
         action={staff ? <div className="flex flex-wrap gap-2"><Button asChild><Link to={`/messages/${s.id}`}><MessagesSquare />Message</Link></Button><Button variant="outline" onClick={() => openStudentForm(s)}><Pencil />Edit profile</Button></div> : own ? <Button variant="outline" onClick={() => openOwnDetailsForm(s, patch)}><Pencil />Edit my details</Button> : undefined}
       />

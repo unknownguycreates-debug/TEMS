@@ -1,6 +1,7 @@
 import { Pencil } from 'lucide-react'
 import { Facts, Panel } from '@/components/common/blocks'
 import { PhotoUpload } from '@/components/common/photo-upload'
+import { ProfileLinks } from '@/components/common/profile-links'
 import { ProfileHeader, ProfileView } from '@/components/common/profile-view'
 import { Button } from '@/components/ui/button'
 import { openOwnDetailsForm } from '@/lib/record-forms'
@@ -16,6 +17,7 @@ export default function MyProfile() {
     <div className="grid grid-cols-1 gap-6">
       <ProfileHeader
         name={me.name} photo={me.photo} about={me.about} role={me.title} detail={`Department of ${me.department}`}
+        links={<ProfileLinks person={me} className="mt-2.5" />}
         controls={<PhotoUpload photo={me.photo} onChange={(photo) => patch({ photo })} />}
         action={<Button variant="outline" onClick={() => openOwnDetailsForm(me, patch)}><Pencil />Edit my details</Button>}
       />
