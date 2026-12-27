@@ -1,4 +1,4 @@
-import { Award, Banknote, Bell, CalendarCheck, CalendarDays, LayoutDashboard, UserCheck, UserRound, Users, type LucideIcon } from 'lucide-react'
+import { Award, Banknote, Bell, CalendarCheck, CalendarDays, LayoutDashboard, MessagesSquare, UserCheck, UserRound, Users, type LucideIcon } from 'lucide-react'
 import type { CurrentUser } from '@/store/store'
 
 export interface NavItem {
@@ -17,6 +17,7 @@ const SHARED = [
   item('/activities', 'Activities', CalendarCheck),
   item('/calendar', 'Academic Calendar', CalendarDays),
   item('/reminders', 'Reminders', Bell),
+  item('/messages', 'Messages', MessagesSquare),
   item('/funding', 'Funding', Banknote),
 ]
 

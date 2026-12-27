@@ -1,5 +1,5 @@
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Facts, PageHeader, Panel } from '@/components/common/blocks'
 import { AttendeePanel, FeedbackPanel } from '@/components/common/activity-feedback'
@@ -77,7 +77,7 @@ export default function ActivityDetails() {
         actions={
           <>
             {canJoin && (mine ? <Button variant="outline" onClick={cancel}>Cancel registration</Button> : <Button onClick={register}>Register</Button>)}
-            {manage && a.status === 'Proposed' && <><Button variant="outline" onClick={() => sendBack(a)}>Send back</Button><Button onClick={() => approve(a)}>Approve activity</Button></>}
+            {manage && a.status === 'Proposed' && <>{a.proposedBy && <Button variant="outline" asChild><Link to={`/messages/${a.proposedBy}?about=${encodeURIComponent(`/activities/${a.id}`)}`}>Message proposer</Link></Button>}<Button variant="outline" onClick={() => sendBack(a)}>Send back</Button><Button onClick={() => approve(a)}>Approve activity</Button></>}
             {mayRevise && <><Button variant="outline" onClick={remove}>Withdraw</Button><Button onClick={() => openActivityForm({ activity: a, proposedBy: user.id })}>{a.status === 'Returned' ? 'Edit and resubmit' : 'Edit proposal'}</Button></>}
             {manage && a.status === 'Approved' && !isUpcomingAfterToday(a.date) && <Button onClick={() => complete(a)}>Mark as conducted</Button>}
             {canRemind && <Button variant="outline" onClick={() => openReminderForm(user.name, undefined, { audience: `activity:${a.id}`, title: a.title, body: `${fmtDate(a.date)}, ${fmtTime(a.time)}. ${a.venue || 'Venue to be announced'}.` })}>Set reminder</Button>}

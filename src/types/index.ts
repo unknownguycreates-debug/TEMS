@@ -126,6 +126,17 @@ export interface Notification extends Entity {
   readBy: string[]
 }
 
+/** Part of the private conversation between one student and the Faculty Advisor. */
+export interface Message extends Entity {
+  studentId: string
+  from: Stakeholder
+  body: string
+  date: string
+  /** Read by the other side. */
+  read: boolean
+  link: { label: string; to: string } | null
+}
+
 export type FundingStatus = 'Open' | 'Applied' | 'Approved' | 'Rejected' | 'Closed'
 
 export interface Funding extends Entity {
@@ -151,6 +162,7 @@ export interface Database {
   reminders: Reminder[]
   notifications: Notification[]
   funding: Funding[]
+  messages: Message[]
 }
 
 export type Collection = keyof Database

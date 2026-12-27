@@ -1,0 +1,153 @@
+import { format } from 'date-fns'
+import { ArrowLeft, Link2, MessagesSquare, Search, Send, X } from 'lucide-react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom'
+import { EmptyState, PageHeader, Person, PersonAvatar } from '@/components/common/blocks'
+import { ContactButtons } from '@/components/common/contact-buttons'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
+import { conversationOf, latestMessages, unreadFor } from '@/lib/messages'
+import { cn } from '@/lib/utils'
+import { NotFound } from '@/pages/not-found'
+import { store, useCurrentUser, useDB, useStudentLookup } from '@/store/store'
+import type { Student } from '@/types'
+
+const time = (iso: string) => format(new Date(iso), 'd MMM, h:mm a')
+
+export default function Messages() {
+  const { id } = useParams()
+  const { students } = useDB()
+  const { student: me, manages } = useCurrentUser()
+  const open = me ?? students.find((s) => s.id === id)
+  if (manages && id && !open) return <NotFound what="student" />
+  return (
+    <div className="grid grid-cols-1 gap-6">
+      <PageHeader title="Messages" description={manages ? 'Private conversations with member students.' : 'Your private conversation with the Faculty Advisor.'} />
+      <div className={cn('bg-card h-[calc(100dvh-13rem)] min-h-112 overflow-hidden rounded-lg border', manages && 'grid grid-cols-1 lg:grid-cols-[20rem_minmax(0,1fr)]')}>
+        {manages && <ConversationList className={cn(open && 'hidden lg:flex')} />}
+        {open ? <Conversation key={open.id} student={open} /> : <div className="hidden items-center justify-center lg:flex"><EmptyState icon={MessagesSquare} title="Choose a student" body="Pick a conversation, or search for anyone in the branch." /></div>}
+      </div>
+    </div>
+  )
+}
+
+function ConversationList({ className }: { className?: string }) {
+  const db = useDB()
+  const { get } = useStudentLookup()
+  const [query, setQuery] = useState('')
+  const q = query.trim().toLowerCase()
+  const latest = latestMessages(db)
+  const rows = q ? db.students.filter((s) => s.name.toLowerCase().includes(q)) : latest.flatMap((m) => get(m.studentId) ?? [])
+  return (
+    <div className={cn('flex min-h-0 flex-col lg:border-r', className)}>
+      <div className="relative border-b p-3">
+        <Search className="text-muted-foreground absolute top-5.5 left-5.5 size-4" aria-hidden />
+        <Input aria-label="Search all students" placeholder="Search all students" className="pl-8.5" value={query} onChange={(e) => setQuery(e.target.value)} />
+      </div>
+      {rows.length ? (
+        <ul className="min-h-0 flex-1 divide-y overflow-y-auto">
+          {rows.map((s) => {
+            const last = latest.find((m) => m.studentId === s.id)
+            const unread = unreadFor('faculty', db, s.id).length
+            return (
+              <li key={s.id}>
+                <NavLink to={`/messages/${s.id}`} className={({ isActive }) => cn('focus-visible:ring-ring flex items-center justify-between gap-3 px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-inset', isActive ? 'bg-secondary' : 'hover:bg-muted')}>
+                  <Person name={s.name} photo={s.photo} detail={last ? `${last.from === 'faculty' ? 'You: ' : ''}${last.body}` : `${s.department}, year ${s.year}`} />
+                  {unread > 0 && <span className="bg-primary text-primary-foreground flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-semibold">{unread}<span className="sr-only"> unread</span></span>}
+                </NavLink>
+              </li>
+            )
+          })}
+        </ul>
+      ) : <p className="text-muted-foreground p-5">{q ? 'No student has that name.' : 'Search for a student to start a conversation.'}</p>}
+    </div>
+  )
+}
+
+function Conversation({ student }: { student: Student }) {
+  const db = useDB()
+  const { stakeholder, manages } = useCurrentUser()
+  const [params, setParams] = useSearchParams()
+  const [draft, setDraft] = useState('')
+  const [linked, setLinked] = useState(params.get('about') ?? '')
+  const end = useRef<HTMLDivElement>(null)
+  const messages = conversationOf(student.id, db)
+  const unread = unreadFor(stakeholder, db, student.id).length
+  const [advisor] = db.staff
+
+  // An open conversation counts as read, including messages that arrive while it is open.
+  useEffect(() => {
+    if (unread) store.readMessages(student.id, stakeholder)
+  }, [unread, student.id, stakeholder])
+  useEffect(() => {
+    end.current?.parentElement?.scrollTo({ top: end.current.offsetTop })
+  }, [messages.length])
+
+  const records = [
+    ...db.activities
+      .filter((a) => a.status !== 'Returned' || a.proposedBy === student.id)
+      .filter((a) => a.status !== 'Completed' || a.conductedBy.includes(student.id) || a.participants.some((p) => p.studentId === student.id))
+      .map((a) => ({ label: a.title, to: `/activities/${a.id}` })),
+    ...db.achievements.filter((a) => a.studentId === student.id).map((a) => ({ label: a.title, to: `/members/${student.id}#${a.id}` })),
+  ]
+  const link = records.find((r) => r.to === linked)
+  const attach = (to: string) => {
+    setLinked(to)
+    if (params.has('about')) setParams({}, { replace: true })
+  }
+  const send = () => {
+    const body = draft.trim()
+    if (!body) return
+    store.add('messages', { studentId: student.id, from: stakeholder, body, date: new Date().toISOString(), read: false, link: link ?? null })
+    setDraft('')
+    attach('')
+  }
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+    e.preventDefault()
+    send()
+  }
+
+  return (
+    <section aria-label={`Conversation with ${manages ? student.name : advisor.name}`} className={cn('flex min-h-0 min-w-0 flex-col', !manages && 'h-full')}>
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2">
+          {manages && <Button variant="ghost" size="icon-sm" className="-ml-2 lg:hidden" asChild><Link to="/messages" aria-label="All conversations"><ArrowLeft /></Link></Button>}
+          {manages ? <Link to={`/members/${student.id}`} className="min-w-0 hover:underline"><Person name={student.name} photo={student.photo} detail={`${student.department}, year ${student.year}`} /></Link> : <Person name={advisor.name} photo={advisor.photo} detail={advisor.title} />}
+        </div>
+        {manages && <ContactButtons student={student} draft={draft} />}
+      </header>
+      <div role="log" aria-label="Messages" tabIndex={0} className="relative min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 outline-none">
+        {messages.length ? messages.map((m, i) => {
+          const mine = m.from === stakeholder
+          return (
+            <div key={m.id} className={cn('flex items-end gap-2', mine && 'justify-end')}>
+              {!mine && <PersonAvatar name={manages ? student.name : advisor.name} photo={manages ? student.photo : advisor.photo} />}
+              <div className={cn('flex max-w-[80%] flex-col md:max-w-lg', mine ? 'items-end' : 'items-start')}>
+                <div className={cn('rounded-lg px-3.5 py-2.5', mine ? 'bg-primary text-primary-foreground' : 'bg-muted')}>
+                  <p className="break-words whitespace-pre-wrap">{m.body}</p>
+                  {m.link && <Link to={m.link.to} className={cn('mt-2 flex items-center gap-1.5 border-t pt-2 font-medium underline underline-offset-2', mine ? 'border-white/30' : 'text-primary')}><Link2 className="size-4 shrink-0" aria-hidden />{m.link.label}</Link>}
+                </div>
+                <p className="text-muted-foreground mt-1 text-xs"><span className="sr-only">{mine ? 'You, ' : `${manages ? student.name : advisor.name}, `}</span>{time(m.date)}{mine && i === messages.length - 1 && (m.read ? '. Read' : '. Not read yet')}</p>
+              </div>
+            </div>
+          )
+        }) : <EmptyState icon={MessagesSquare} title="No messages yet" body={manages ? `Write the first message to ${student.name.split(' ')[0]}.` : 'Ask the Faculty Advisor anything about your activities or records.'} />}
+        <div ref={end} />
+      </div>
+      <form className="border-t p-3" onSubmit={(e) => (e.preventDefault(), send())}>
+        {link && <div className="bg-secondary mb-2 flex items-center gap-2 rounded-md px-3 py-1.5 text-[13px]"><Link2 className="size-4 shrink-0" aria-hidden /><span className="min-w-0 flex-1 truncate font-medium">{link.label}</span><Button type="button" variant="ghost" size="icon-xs" aria-label="Remove link" onClick={() => attach('')}><X /></Button></div>}
+        <Textarea aria-label="Message" placeholder="Write a message" rows={2} maxLength={1000} className="max-h-32 min-h-16 resize-none" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKeyDown} />
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <Select value={linked} onValueChange={attach}>
+            <SelectTrigger aria-label="Link an activity or achievement" className="h-9"><Link2 className="size-4" aria-hidden />Link a record</SelectTrigger>
+            <SelectContent className="max-w-[calc(100vw-2rem)]">{records.map((r) => <SelectItem key={r.to} value={r.to}>{r.label}</SelectItem>)}</SelectContent>
+          </Select>
+          <Button type="submit" disabled={!draft.trim()}><Send />Send</Button>
+        </div>
+      </form>
+    </section>
+  )
+}

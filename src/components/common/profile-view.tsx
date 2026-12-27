@@ -1,7 +1,8 @@
-import { Pencil, Plus } from 'lucide-react'
+import { MessagesSquare, Pencil, Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Facts, Panel, Portrait, RowList } from '@/components/common/blocks'
+import { ContactButtons } from '@/components/common/contact-buttons'
 import { PhotoUpload } from '@/components/common/photo-upload'
 import { StatusBadge } from '@/components/common/status-badge'
 import { VerifyActions } from '@/components/common/verify-actions'
@@ -54,7 +55,7 @@ export function ProfileView({ student: s }: { student: Student }) {
         role={positions.map((p) => p.name).join(', ') || 'Member'}
         detail={`${s.department}, year ${s.year}`}
         controls={(own || staff) && <PhotoUpload photo={s.photo} onChange={(photo) => patch({ photo })} />}
-        action={staff ? <Button variant="outline" onClick={() => openStudentForm(s)}><Pencil />Edit profile</Button> : own ? <Button variant="outline" onClick={() => openOwnDetailsForm(s, patch)}><Pencil />Edit my details</Button> : undefined}
+        action={staff ? <div className="flex flex-wrap gap-2"><Button asChild><Link to={`/messages/${s.id}`}><MessagesSquare />Message</Link></Button><Button variant="outline" onClick={() => openStudentForm(s)}><Pencil />Edit profile</Button></div> : own ? <Button variant="outline" onClick={() => openOwnDetailsForm(s, patch)}><Pencil />Edit my details</Button> : undefined}
       />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
         <div className="grid grid-cols-1 gap-6 lg:col-span-2">
@@ -103,6 +104,7 @@ export function ProfileView({ student: s }: { student: Student }) {
         </div>
         <Panel title="Details">
           <Facts columns={1} items={[['Member since', fmtDate(s.joined)], ...((own || staff ? [['College ID', s.enrollment], ['IEEE member number', s.ieeeNo], ['Email', s.email], ['Phone', s.phone]] : []) as [string, string][])]} />
+          {staff && <div className="mt-5"><ContactButtons student={s} /></div>}
           {positions.length > 0 && <Link to="/positions" className="text-primary mt-5 inline-block font-medium hover:underline">See the whole committee</Link>}
         </Panel>
       </div>

@@ -16,7 +16,7 @@ import { signIn, signOut, store, useCurrentUser, useDB, useNotifications } from 
 
 const TITLES: Record<string, string> = {
   dashboard: 'Dashboard', profile: 'My Profile', members: 'Member Profiles', positions: 'Positions', achievements: 'Achievements',
-  activities: 'Activities', calendar: 'Academic Calendar', reminders: 'Reminders', funding: 'Funding',
+  activities: 'Activities', calendar: 'Academic Calendar', reminders: 'Reminders', messages: 'Messages', funding: 'Funding',
 }
 
 function Breadcrumb() {

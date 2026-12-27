@@ -5,7 +5,8 @@ import { createSeed } from '@/data/seed'
 import { FACULTY_LABEL, STUDENT_LABEL } from '@/lib/constants'
 import { fmtDate, fmtTime, isUpcoming, today, toISO } from '@/lib/dates'
 import { uid } from '@/lib/format'
-import type { Collection, Database, Notification, Reminder, Session, Student } from '@/types'
+import { latestMessages, unreadFor } from '@/lib/messages'
+import type { Collection, Database, Notification, Reminder, Session, Stakeholder, Student } from '@/types'
 
 const DB_KEY = 'sb-portal-db-v2'
 const SESSION_KEY = 'sb-portal-session-v2'
@@ -30,9 +31,11 @@ const write = (key: string, value: unknown) => {
   }
 }
 
-/** Fills in fields added since this browser last saved its data. */
+/** Fills in fields added since this browser last saved its data, and drops the made-up phone numbers of older sample data so WhatsApp never opens a stranger's chat. */
 const upgrade = (saved: Database): Database => ({
   ...saved,
+  messages: saved.messages ?? [],
+  students: saved.students.map((s) => (/^\+91 90000 1[01]\d{3}$/.test(s.phone) ? { ...s, phone: '' } : s)),
   positions: saved.positions.map((p) => ({ ...p, history: p.history ?? [] })),
   activities: saved.activities.map((a) => ({
     ...a,
@@ -45,7 +48,26 @@ const upgrade = (saved: Database): Database => ({
 
 const saved = read<Database>(DB_KEY)
 let db: Database = saved ? upgrade(saved) : createSeed()
-let session: Session | null = read<Session>(SESSION_KEY)
+/** Each window keeps its own login, so the two sides of a chat can be open side by side. A new window starts with the last login used. */
+const ownSession = () => {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY)
+    return raw ? (JSON.parse(raw) as Session) : null
+  } catch {
+    return null
+  }
+}
+let session: Session | null = ownSession() ?? read<Session>(SESSION_KEY)
+const keepSession = () => {
+  try {
+    if (session) sessionStorage.setItem(SESSION_KEY, JSON.stringify(session))
+    else sessionStorage.removeItem(SESSION_KEY)
+  } catch {
+    // Private windows can refuse storage. The login then lasts until a refresh.
+  }
+}
+keepSession()
+
 const listeners = new Set<() => void>()
 
 const subscribe = (l: () => void) => (listeners.add(l), () => listeners.delete(l))
@@ -56,6 +78,14 @@ const commit = (next: Database) => {
   if (!write(DB_KEY, db)) toast.error('This browser is out of space, so the last change will not survive a refresh.', { id: 'storage' })
   emit()
 }
+
+// Another window of this browser changed the data.
+window.addEventListener('storage', (e) => {
+  const next = e.key === DB_KEY && read<Database>(DB_KEY)
+  if (!next) return
+  db = upgrade(next)
+  emit()
+})
 
 type Item<C extends Collection> = Database[C][number]
 
@@ -81,6 +111,10 @@ export const store = {
   notify(n: Pick<Notification, 'title' | 'body' | 'link' | 'audience'>) {
     store.add('notifications', { ...n, date: new Date().toISOString(), readBy: [] })
   },
+  /** Marks what the other side wrote in one conversation as read. */
+  readMessages(studentId: string, reader: Stakeholder) {
+    commit({ ...db, messages: db.messages.map((m) => (m.studentId === studentId && m.from !== reader && !m.read ? { ...m, read: true } : m)) })
+  },
   reset() {
     commit(createSeed())
   },
@@ -89,11 +123,13 @@ export const store = {
 export const signIn = (next: Session) => {
   session = next
   write(SESSION_KEY, session)
+  keepSession()
   emit()
 }
 export const signOut = () => {
   session = null
   write(SESSION_KEY, null)
+  keepSession()
   emit()
 }
 
@@ -160,6 +196,12 @@ export function useNotifications() {
     ...db.notifications.map((n) => ({ ...n, source: 'notifications' as const })),
     ...db.reminders.filter((r) => r.date <= today()).map((r) => ({ ...due(r), link: '/reminders', source: 'reminders' as const })),
     ...automaticReminders(db).filter((r) => r.date <= today()).map((r) => ({ ...due(r), link: `/activities/${r.id}`, source: 'activities' as const })),
+    // Unread messages show once per conversation, and leave the list when the conversation is opened.
+    ...latestMessages({ ...db, messages: unreadFor(user.stakeholder, db) }).map((m) => ({
+      id: m.studentId, title: `Message from ${m.from === 'faculty' ? db.staff[0].name : (db.students.find((s) => s.id === m.studentId)?.name ?? 'a member')}`,
+      body: m.body.length > 90 ? `${m.body.slice(0, 90)}...` : m.body, date: m.date, link: `/messages/${m.studentId}`,
+      audience: m.from === 'faculty' ? m.studentId : 'faculty', readBy: [] as string[], source: 'messages' as const,
+    })),
   ]
     .filter((n) => isFor(n.audience, user, db))
     .sort((a, b) => b.date.localeCompare(a.date))
@@ -167,7 +209,8 @@ export function useNotifications() {
   const isRead = (n: Item) => n.readBy.includes(user.id)
   const markRead = (n: Item) => {
     if (isRead(n)) return
-    if (n.source === 'activities') store.update('activities', n.id, (a) => ({ reminderReadBy: [...a.reminderReadBy, user.id] }))
+    if (n.source === 'messages') store.readMessages(n.id, user.stakeholder)
+    else if (n.source === 'activities') store.update('activities', n.id, (a) => ({ reminderReadBy: [...a.reminderReadBy, user.id] }))
     else store.update(n.source, n.id, (row) => ({ readBy: [...row.readBy, user.id] }))
   }
   return { items: mine, unread: mine.filter((n) => !isRead(n)).length, isRead, markRead, markAll: () => mine.forEach(markRead) }

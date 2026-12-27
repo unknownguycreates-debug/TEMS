@@ -1,6 +1,6 @@
 import { DEPARTMENTS } from '@/lib/constants'
 import { fromToday } from '@/lib/dates'
-import type { AcademicDate, AcademicKind, Achievement, AchievementType, Activity, Database, FileRef, Funding, Notification, Reminder, Student } from '@/types'
+import type { AcademicDate, AcademicKind, Achievement, AchievementType, Activity, Database, FileRef, Funding, Message, Notification, Reminder, Stakeholder, Student } from '@/types'
 
 /**
  * Sample data only. People, IDs, links and amounts are fictional.
@@ -26,7 +26,8 @@ const students: Student[] = NAMES.map((name, i) => {
     id: `s${i + 1}`, name, department, year, photo: '',
     enrollment: `DEMO${27 - year}${CODE[department]}${101 + i}`,
     email: `${name.toLowerCase().split(' ').slice(0, 2).join('.')}@student.example.edu`,
-    phone: `+91 90000 ${10100 + i * 37}`,
+    // Left empty on purpose: a made-up number could belong to a real person.
+    phone: '',
     ieeeNo: `DEMO-${9801200 + i * 13}`,
     joined: d(-[610, 540, 505, 470, 420, 330, 290, 240, 180, 120][i % 10]),
     about: `Interested in ${INTERESTS[i % 8]} and ${INTERESTS[(i + 3) % 8]}.`,
@@ -171,9 +172,13 @@ const notice = (id: string, title: string, body: string, audience: string, daysA
   id, title, body, audience, link, date: new Date(Date.now() - daysAgo * 864e5 - 36e5).toISOString(), readBy: [],
 })
 
+const message = (id: string, studentId: string, from: Stakeholder, hoursAgo: number, body: string, read = true, link: Message['link'] = null): Message => ({
+  id, studentId, from, body, read, link, date: new Date(Date.now() - hoursAgo * 36e5).toISOString(),
+})
+
 export function createSeed(): Database {
   return structuredClone<Database>({
-    staff: [{ id: 'faculty', name: 'Prof. Vivek Kulkarni', title: 'Faculty Advisor', department: 'CSIT', email: 'vivek.kulkarni@faculty.example.edu', phone: '+91 90000 10001', photo: '', about: 'Guides the student branch and approves its activities, records and funding.' }],
+    staff: [{ id: 'faculty', name: 'Prof. Vivek Kulkarni', title: 'Faculty Advisor', department: 'CSIT', email: 'vivek.kulkarni@faculty.example.edu', phone: '', photo: '', about: 'Guides the student branch and approves its activities, records and funding.' }],
     students,
     positions: [
       { id: 'l1', name: 'Chairperson', holderId: 's1', since: d(-160), history: [{ studentId: 's12', since: d(-525), until: d(-160) }], summary: 'Leads the student branch and coordinates its work.', duties: ['Prepare the annual activity plan', 'Coordinate the committee and review progress', 'Represent the branch in department meetings'] },
@@ -201,5 +206,13 @@ export function createSeed(): Database {
       notice('n5', 'Achievement waiting for review', 'Your certificate "Python for Data Analysis" is being checked.', 's6', 4, '/achievements'),
     ],
     funding,
+    messages: [
+      message('m1', 's6', 'faculty', 27, 'The poster evening is a good idea. Which room do you have in mind?', true, { label: 'Technical Poster Evening', to: '/activities/e12' }),
+      message('m2', 's6', 'student', 26, 'Thank you. I was thinking of the Innovation Centre, if it is free that afternoon.'),
+      message('m3', 's6', 'faculty', 3, 'It is free. Please add it to the proposal and resubmit.', false),
+      message('m4', 's5', 'student', 5, 'Could you look at the workshop proposal before Tuesday? The trainer needs a confirmed date.', false, { label: 'Workshop: Secure Web Applications', to: '/activities/e3' }),
+      message('m5', 's4', 'faculty', 50, 'Is the sponsor deck ready for the hackathon?'),
+      message('m6', 's4', 'student', 48, 'Yes, I am checking the budget page once more and will finish it today.'),
+    ],
   })
 }

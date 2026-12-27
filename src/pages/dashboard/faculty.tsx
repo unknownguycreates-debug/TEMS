@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Columns, RankedBars } from '@/components/charts/charts'
 import { Meter, PageHeader, Panel, PanelLink, RowList, StatStrip } from '@/components/common/blocks'
+import { MessagesPanel } from '@/components/common/messages-panel'
 import { ReportDialog, savePdf } from '@/components/common/report-dialog'
 import { StatusBadge } from '@/components/common/status-badge'
 import { Button } from '@/components/ui/button'
@@ -50,22 +51,25 @@ export default function FacultyDashboard() {
         <Panel title="Waiting for you" className="lg:col-span-3" flush>
           <RowList rows={waiting} empty="You are up to date." render={(w) => ({ to: w.to, title: w.title, detail: w.detail, aside: <StatusBadge status={w.status} /> })} />
         </Panel>
-        <Panel title="Coming up" action={<PanelLink to="/calendar">Open calendar</PanelLink>} className="lg:col-span-2" flush>
-          <RowList rows={comingUp(db).slice(0, 6)} empty="Nothing scheduled." render={(u) => ({ to: u.to, title: u.title, detail: u.detail, aside: <span className="text-right"><span className="block font-semibold">{fmtShort(u.date)}</span><span className="text-muted-foreground block text-xs">{relativeDay(u.date)}</span></span> })} />
-        </Panel>
+        <MessagesPanel className="lg:col-span-2" />
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Panel title="Activities by month" description={`Conducted and still planned, ${label}`}>
           <Columns stacked data={activitiesByMonth(y.activities, ay)} x="month" series={[{ key: 'conducted', label: 'Conducted' }, { key: 'planned', label: 'Planned', color: 'var(--chart-muted)' }]} label="Activities by month" />
         </Panel>
+        <Panel title="Coming up" action={<PanelLink to="/calendar">Open calendar</PanelLink>} flush>
+          <RowList rows={comingUp(db).slice(0, 6)} empty="Nothing scheduled." render={(u) => ({ to: u.to, title: u.title, detail: u.detail, aside: <span className="text-right"><span className="block font-semibold">{fmtShort(u.date)}</span><span className="text-muted-foreground block text-xs">{relativeDay(u.date)}</span></span> })} />
+        </Panel>
+      </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Panel title="Achievements by type" action={<PanelLink to="/achievements">All</PanelLink>}>
+          <RankedBars data={achievementsByType(y.verified).map((a) => ({ type: a.type, count: a.count }))} x="type" series={[{ key: 'count', label: 'Verified' }]} label="Verified achievements by type" />
+        </Panel>
         <Panel title="Most active members" description="Activities conducted, attended and achievements" action={<PanelLink to="/members">All members</PanelLink>}>
           <RankedBars data={active} x="name" series={[{ key: 'total', label: 'Total' }]} label="Most active members" />
         </Panel>
       </div>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Panel title="Achievements by type" action={<PanelLink to="/achievements">All</PanelLink>}>
-          <RankedBars data={achievementsByType(y.verified).map((a) => ({ type: a.type, count: a.count }))} x="type" series={[{ key: 'count', label: 'Verified' }]} label="Verified achievements by type" />
-        </Panel>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Panel title="Funds in use" action={<PanelLink to="/funding">All funding</PanelLink>}>
           <ul className="grid gap-5">
             {y.funding.filter((f) => f.received).map((f) => <li key={f.id}><p className="font-medium">{f.title}</p><Meter className="mt-2" label={`${f.title} used`} value={pct(used(f), f.received)} /><p className="text-muted-foreground mt-1 text-[13px]">{inr(used(f))} of {inr(f.received)}</p></li>)}

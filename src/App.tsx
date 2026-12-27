@@ -17,6 +17,7 @@ const Activities = lazy(() => import('@/pages/activities'))
 const ActivityDetails = lazy(() => import('@/pages/activities/activity-details'))
 const Calendar = lazy(() => import('@/pages/calendar'))
 const Reminders = lazy(() => import('@/pages/reminders'))
+const Messages = lazy(() => import('@/pages/messages'))
 const FundingPage = lazy(() => import('@/pages/funding'))
 const FundingDetails = lazy(() => import('@/pages/funding/funding-details'))
 
@@ -38,6 +39,7 @@ const router = createBrowserRouter([
       { path: 'activities/:id', element: <ActivityDetails /> },
       { path: 'calendar/:view?', element: <Calendar /> },
       { path: 'reminders', element: <Reminders /> },
+      { path: 'messages/:id?', element: <Messages /> },
       { path: 'funding', element: <FundingPage /> },
       { path: 'funding/budgets', element: <FundingPage view="budgets" /> },
       { path: 'funding/:id', element: <FundingDetails /> },

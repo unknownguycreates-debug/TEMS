@@ -24,7 +24,7 @@ Member Student opens one sample profile. Use the account menu to switch between 
 
 ## What it covers
 
-Profiles with photos, positions and responsibilities, achievements, activities conducted and attended, the academic calendar, reminders and notifications, and funding.
+Profiles with photos, positions and responsibilities, achievements, activities conducted and attended, the academic calendar, reminders and notifications, funding, and private messages between the Faculty Advisor and each student.
 
 ## Activity flow
 
@@ -51,10 +51,11 @@ src/
 
 ## Limits of this version
 
+- Messages stay in one browser. Two windows of the same browser, one for each login, show a live conversation. The WhatsApp and email buttons open those apps with the student's saved details.
 - There is no backend. Data lives in one browser and is not shared between people.
 - Sign-in has no password, and access rules only control what the interface shows.
 - Profile photos are cropped and saved in that browser. Other uploads keep only the file name and size.
-- Reminders and notifications appear inside the portal. No email or messages are sent.
+- Reminders and notifications appear inside the portal. The portal itself sends no email, WhatsApp or push messages.
 
 ## Put it online
 

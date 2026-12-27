@@ -7,10 +7,12 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { PORTAL_NAME, PORTAL_TAGLINE } from '@/lib/constants'
 import { cn } from '@/lib/utils'
-import { useCurrentUser } from '@/store/store'
+import { unreadFor } from '@/lib/messages'
+import { useCurrentUser, useDB } from '@/store/store'
 
 export function SidebarContent({ collapsed = false, onNavigate, onToggle }: { collapsed?: boolean; onNavigate?: () => void; onToggle?: () => void }) {
   const user = useCurrentUser()
+  const unread = unreadFor(user.stakeholder, useDB(), user.student?.id).length
   return (
     <div className="flex h-full flex-col">
       <div className={cn('flex items-start justify-between gap-2 px-4 pt-4 pb-3', collapsed && 'justify-center px-2')}>
@@ -41,6 +43,7 @@ export function SidebarContent({ collapsed = false, onNavigate, onToggle }: { co
               >
                 <n.icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
                 {!collapsed && <span className="truncate">{n.label}</span>}
+                {!collapsed && n.to === '/messages' && unread > 0 && <span className="bg-primary text-primary-foreground ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold">{unread}<span className="sr-only"> unread</span></span>}
               </NavLink>
             )
             return <li key={n.to}>{collapsed ? <Tooltip><TooltipTrigger asChild>{link}</TooltipTrigger><TooltipContent side="right">{n.label}</TooltipContent></Tooltip> : link}</li>

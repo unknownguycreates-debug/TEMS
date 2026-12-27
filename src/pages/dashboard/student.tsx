@@ -35,7 +35,7 @@ export default function StudentDashboard({ me }: { me: Student }) {
           <RowList rows={open.slice(0, 5)} empty="No open activities right now." render={(a) => ({ to: `/activities/${a.id}`, title: a.title, detail: `${fmtShort(a.date)}, ${fmtTime(a.time)}. ${a.venue || 'Venue to be announced'}`, aside: a.participants.some((p) => p.studentId === me.id) ? <span className="text-success text-[13px] font-medium">Registered</span> : a.conductedBy.includes(me.id) ? <span className="text-primary text-[13px] font-medium">You conduct this</span> : undefined })} />
         </Panel>
         <Panel title="Reminders" action={<PanelLink to="/reminders">See all</PanelLink>} className="lg:col-span-2" flush>
-          <RowList rows={[...unread.slice(0, 3).map((n) => ({ id: n.id, title: n.title, detail: n.body, when: 'New' })), ...reminders.slice(0, 3).map((r) => ({ id: r.id, title: r.title, detail: r.body, when: relativeDay(r.date) }))]} empty="Nothing to remember right now." render={(r) => ({ to: '/reminders', title: r.title, detail: r.detail, aside: <span className={r.when === 'New' ? 'text-primary font-semibold' : 'text-muted-foreground'}>{r.when}</span> })} />
+          <RowList rows={[...unread.slice(0, 3).map((n) => ({ id: n.id, title: n.title, detail: n.body, when: 'New', to: n.link })), ...reminders.slice(0, 3).map((r) => ({ id: r.id, title: r.title, detail: r.body, when: relativeDay(r.date), to: '/reminders' }))]} empty="Nothing to remember right now." render={(r) => ({ to: r.to, title: r.title, detail: r.detail, aside: <span className={r.when === 'New' ? 'text-primary font-semibold' : 'text-muted-foreground'}>{r.when}</span> })} />
         </Panel>
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
