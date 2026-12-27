@@ -1,14 +1,15 @@
 import { addDays, format, parseISO } from 'date-fns'
-import { Plus } from 'lucide-react'
+import { Mail, Plus } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { PageHeader, Panel, RouteTabs } from '@/components/common/blocks'
 import { DataTable } from '@/components/common/data-table'
 import { CalendarView, type CalendarItem } from '@/components/common/month-calendar'
 import { RecordActions, removeRecord } from '@/components/common/record-actions'
 import { Button } from '@/components/ui/button'
+import { yearCalendars } from '@/lib/calendar-email'
 import { ACADEMIC_KINDS } from '@/lib/constants'
-import { fmtDate, useAcademicYear } from '@/lib/dates'
-import { openAcademicForm } from '@/lib/record-forms'
+import { fmtDate, isUpcoming, useAcademicYear } from '@/lib/dates'
+import { emailCalendar, emailEvent, openAcademicForm } from '@/lib/record-forms'
 import { useCurrentUser, useDB } from '@/store/store'
 import type { AcademicDate, Database } from '@/types'
 
@@ -29,11 +30,11 @@ export const calendarItems = (db: Database, manages: boolean): CalendarItem[] =>
 export default function Calendar() {
   const { view = 'month' } = useParams()
   const db = useDB()
-  const { label, inYear } = useAcademicYear()
+  const { ay, label, inYear } = useAcademicYear()
   const manage = useCurrentUser().manages
   return (
     <div className="grid grid-cols-1 gap-6">
-      <PageHeader title="Academic calendar" description="Semester dates, examinations, branch activities and application deadlines together." actions={manage && <Button onClick={() => openAcademicForm()}><Plus />Add date</Button>} />
+      <PageHeader title="Academic calendar" description="Semester dates, examinations, branch activities and application deadlines together." actions={manage && <>{yearCalendars(db).some((c) => c.id === String(ay)) && <Button variant="outline" onClick={() => emailCalendar(ay)}><Mail />Email calendar</Button>}<Button onClick={() => openAcademicForm()}><Plus />Add date</Button></>} />
       <RouteTabs label="Calendar views" tabs={[{ to: '/calendar', label: 'Month', end: true }, { to: '/calendar/week', label: 'Week' }, { to: '/calendar/dates', label: 'College dates' }]} />
       {view === 'dates' ? (
         <Panel title={`College dates, ${label}`} flush>
@@ -48,7 +49,7 @@ export default function Calendar() {
               { header: 'Type', cell: (d) => d.kind, sort: (d) => d.kind },
               { header: 'Date', cell: (d) => (d.end ? `${fmtDate(d.date)} to ${fmtDate(d.end)}` : fmtDate(d.date)), sort: (d) => d.date },
             ]}
-            rowActions={manage ? (d) => <RecordActions name={d.title} onEdit={() => openAcademicForm(d)} onDelete={() => removeRecord('academic', d.id, d.title)} /> : undefined}
+            rowActions={manage ? (d) => <>{isUpcoming(d.end || d.date) && <Button variant="ghost" size="icon-sm" aria-label={`Email ${d.title}`} title="Draft an email" onClick={() => emailEvent(d.id)}><Mail /></Button>}<RecordActions name={d.title} onEdit={() => openAcademicForm(d)} onDelete={() => removeRecord('academic', d.id, d.title)} /></> : undefined}
           />
         </Panel>
       ) : (

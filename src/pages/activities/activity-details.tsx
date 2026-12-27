@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { fmtDate, fmtTime, isUpcoming } from '@/lib/dates'
 import { inr, plural } from '@/lib/format'
 import { planned, present, spent } from '@/lib/metrics'
-import { openActivityForm, openBudgetForm, openReminderForm, openReportForm, studentOptions } from '@/lib/record-forms'
+import { emailEvent, openActivityForm, openBudgetForm, openReminderForm, openReportForm, studentOptions } from '@/lib/record-forms'
 import { NotFound } from '@/pages/not-found'
 import { store, useCurrentUser, useDB, useStudentLookup, type CurrentUser } from '@/store/store'
 import type { Activity } from '@/types'
@@ -26,6 +26,7 @@ const approve = (a: Activity) => {
   new Set([a.proposedBy, ...a.conductedBy].filter(Boolean)).forEach((id) => store.notify({ title: 'Activity approved', body: a.title, audience: id, link: `/activities/${a.id}` }))
   store.notify({ title: 'Registration is open', body: `${a.title}, ${fmtDate(a.date)}.`, audience: 'student', link: `/activities/${a.id}` })
   toast.success('Activity approved. Registration is open.')
+  emailEvent(a.id)
 }
 const sendBack = (a: Activity) =>
   openForm({

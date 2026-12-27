@@ -1,6 +1,7 @@
 import { toast } from 'sonner'
 import { openForm } from '@/components/common/dialogs'
 import { openEmail } from '@/components/common/email-dialog'
+import { upcomingEvents } from '@/lib/calendar-email'
 import { ACADEMIC_KINDS, ACHIEVEMENT_TYPES, ACTIVITY_CATEGORIES, DEPARTMENTS, FUNDING_TYPES } from '@/lib/constants'
 import { fmtDate, fromToday, today } from '@/lib/dates'
 import { uid } from '@/lib/format'
@@ -131,6 +132,7 @@ export function openActivityForm({ activity, proposedBy = '', onDone }: { activi
       else askApproval(created)
       toast.success(approved ? 'Activity added' : 'Sent for approval')
       onDone?.(created.id)
+      if (approved) emailEvent(created.id)
     },
   })
 }
@@ -162,6 +164,7 @@ export const openReportForm = (a: Activity) =>
 export function openAcademicForm(d?: AcademicDate, date?: string) {
   openForm({
     title: d ? 'Edit calendar date' : 'Add calendar date',
+    description: d ? undefined : 'An email to all members is then drafted for you to send.',
     submitLabel: d ? 'Save date' : 'Add date',
     values: d ?? { date: date ?? fromToday(14), kind: 'Meeting' },
     fields: [
@@ -173,11 +176,19 @@ export function openAcademicForm(d?: AcademicDate, date?: string) {
     onSubmit: (v) => {
       const row = { ...(v as Omit<AcademicDate, 'id'>), end: v.end > v.date ? v.end : '' }
       if (d) store.update('academic', d.id, row)
-      else store.add('academic', row)
+      else emailEvent(store.add('academic', row).id)
       toast.success(d ? 'Date saved' : 'Date added to the calendar')
     },
   })
 }
+
+const everyStudent = () => store.get().students.map((s) => s.id)
+
+/** Opens an email about one college date or approved activity, addressed to every member student. Past events are skipped. */
+export function emailEvent(id: string) {
+  if (upcomingEvents(store.get()).some((e) => e.id === id)) openEmail({ to: everyStudent(), template: 'event', recordId: id })
+}
+export const emailCalendar = (year: number) => openEmail({ to: everyStudent(), template: 'calendar', recordId: String(year) })
 
 /** Opens an email drafted from the reminder. Reminders for the Faculty Advisor alone need none. */
 export function emailReminder(r: Reminder) {

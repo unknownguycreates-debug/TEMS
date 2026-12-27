@@ -41,9 +41,9 @@ The Faculty Advisor plans sprints and assigns tasks. Students move their cards a
 
 The Faculty Advisor and each student share a private chat. Either side can send text, links to records, and photos, videos or other files of up to 10 MB each.
 
-## Reminders
+## Reminder and calendar emails
 
-Posting a reminder opens an email drafted from it, addressed to everyone the reminder is for. The Faculty Advisor presses send in the mail app. Sending without that step needs a backend with an email service.
+Posting a reminder opens an email drafted from it, addressed to everyone the reminder is for. The same happens when an activity is approved or a date is added to the calendar, and the whole calendar can be emailed at any time. The Faculty Advisor presses send in the mail app. Sending without that step needs a backend with an email service.
 
 ## Digital locker
 

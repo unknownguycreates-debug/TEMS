@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { upcomingEvents, yearCalendars } from '@/lib/calendar-email'
 import { EMAIL_TEMPLATES, fillTemplate, type TemplateId } from '@/lib/email-templates'
 import { plural } from '@/lib/format'
 import { isOpen } from '@/lib/opportunities'
@@ -16,7 +17,7 @@ import { recipientsOf, store, useDB } from '@/store/store'
 interface Draft {
   to: string[]
   template?: TemplateId
-  /** Task, opportunity or reminder id the template is about. */
+  /** Id of the task, opportunity, reminder, event or academic year the template is about. */
   recordId?: string
   /** Text to start a blank email with. */
   text?: string
@@ -47,11 +48,13 @@ function EmailBody({ draft }: { draft: Draft }) {
     const recipients = recipientsOf(r.audience, db)
     return people.every((s) => recipients.includes(s))
   })
-  const records = { none: [], task: tasks, opportunity: opportunities, reminder: reminders }
+  const events = upcomingEvents(db)
+  const calendars = yearCalendars(db)
+  const records = { none: [], task: tasks, opportunity: opportunities, reminder: reminders, event: events, calendar: calendars }
   const templates = EMAIL_TEMPLATES.filter((t) => !t.about || records[t.about].length)
   const recordsFor = (id: TemplateId) => records[EMAIL_TEMPLATES.find((t) => t.id === id)?.about ?? 'none']
   const fill = (id: TemplateId, recordId: string) =>
-    fillTemplate(id, { name: one?.name ?? '', advisor: db.staff[0].name, task: tasks.find((t) => t.id === recordId), opportunity: opportunities.find((o) => o.id === recordId), reminder: reminders.find((r) => r.id === recordId) })
+    fillTemplate(id, { name: one?.name ?? '', advisor: db.staff[0].name, task: tasks.find((t) => t.id === recordId), opportunity: opportunities.find((o) => o.id === recordId), reminder: reminders.find((r) => r.id === recordId), event: events.find((e) => e.id === recordId), calendar: calendars.find((c) => c.id === recordId) })
 
   const [template, setTemplate] = useState<TemplateId>(draft.template ?? 'blank')
   const [recordId, setRecordId] = useState(draft.recordId ?? '')
@@ -59,7 +62,7 @@ function EmailBody({ draft }: { draft: Draft }) {
     const filled = fill(draft.template ?? 'blank', draft.recordId ?? '')
     return draft.text ? { ...filled, body: filled.body.replace('\n\n\n\n', `\n\n${draft.text}\n\n`) } : filled
   })
-  const [post, setPost] = useState(draft.template !== 'reminder') // A reminder already shows under the student's bell.
+  const [post, setPost] = useState(!['reminder', 'event', 'calendar'].includes(draft.template ?? '')) // Students already see these in the portal.
   const choices = recordsFor(template)
   const choose = (id: TemplateId, record?: string) => {
     const available = recordsFor(id)
@@ -72,8 +75,9 @@ function EmailBody({ draft }: { draft: Draft }) {
   // Several people go in Bcc, so nobody sees the others' addresses.
   const query = [one ? '' : `bcc=${addresses.map(encodeURIComponent).join(',')}`, `subject=${encodeURIComponent(email.subject)}`, `body=${encodeURIComponent(email.body.replace(/\n/g, '\r\n'))}`].filter(Boolean).join('&')
   const href = `mailto:${one ? encodeURIComponent(addresses[0] ?? '').replace('%40', '@') : ''}?${query}`
-  // For groups too large for the mail app to open at once.
-  const copy = () => navigator.clipboard.writeText(addresses.join(', ')).then(() => toast.success('Addresses copied. Paste them in the Bcc field.'), () => toast.error('The addresses could not be copied.'))
+  // Some mail apps cut off or refuse links longer than about 2,000 characters.
+  const long = href.length > 2000
+  const copy = (text: string, done: string) => navigator.clipboard.writeText(text).then(() => toast.success(done), () => toast.error('It could not be copied.'))
   const opened = () => {
     if (post) people.forEach((s) => store.add('messages', { studentId: s.id, from: 'faculty', body: email.body, date: new Date().toISOString(), read: false, link: null }))
     toast.success(post ? 'Opened in your mail app and posted in Messages' : 'Opened in your mail app')
@@ -87,6 +91,7 @@ function EmailBody({ draft }: { draft: Draft }) {
         <DialogDescription>Your mail app opens with this text. It is sent when you press send there.</DialogDescription>
       </DialogHeader>
       <div className="grid gap-4 overflow-y-auto px-6 py-5 sm:grid-cols-2">
+        {long && <p className="text-muted-foreground text-[13px] sm:col-span-2">This email is long. If your mail app opens it empty or cut off, <button type="button" className="text-primary font-medium underline underline-offset-2" onClick={() => copy(email.body, 'Email text copied')}>copy the text</button> and paste it there.</p>}
         <div className="grid content-start gap-1.5">
           <Label htmlFor="email-template">Template</Label>
           <Select value={template} onValueChange={(v) => choose(v as TemplateId)}>
@@ -108,7 +113,7 @@ function EmailBody({ draft }: { draft: Draft }) {
         <label className="flex items-center gap-2 sm:col-span-2"><Checkbox checked={post} onCheckedChange={(v) => setPost(!!v)} />Also post it in {one ? "the student's chat" : "each student's chat"}</label>
       </div>
       <DialogFooter className="border-t px-6 py-4">
-        {!one && <Button variant="outline" className="sm:mr-auto" onClick={copy}><Copy />Copy addresses</Button>}
+        {!one && <Button variant="outline" className="sm:mr-auto" onClick={() => copy(addresses.join(', '), 'Addresses copied. Paste them in the Bcc field.')}><Copy />Copy addresses</Button>}
         <Button variant="outline" onClick={() => set(null)}>Cancel</Button>
         {addresses.length ? <Button asChild><a href={href} onClick={opened}><Mail />Open in mail app</a></Button> : <Button disabled>No email address saved</Button>}
       </DialogFooter>
