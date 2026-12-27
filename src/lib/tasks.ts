@@ -113,10 +113,21 @@ export function openSprintForm(s?: Sprint, onDone?: (id: string) => void) {
   })
 }
 
+/** What an edit changed, in words the student can act on. */
+const changesIn = (before: Task, after: Pick<Task, 'title' | 'description' | 'proofNeeded' | 'due' | 'priority' | 'points'>) =>
+  [
+    after.title !== before.title && `New name: ${after.title}`,
+    after.due !== before.due && `New due date: ${fmtDate(after.due)}, earlier ${fmtDate(before.due)}`,
+    after.description !== before.description && `What needs to be done: ${after.description}`,
+    after.proofNeeded !== before.proofNeeded && `Proof needed: ${after.proofNeeded}`,
+    after.priority !== before.priority && `Priority: ${after.priority}`,
+    after.points !== before.points && `Story points: ${after.points}`,
+  ].filter((x) => x !== false)
+
 export function openTaskForm(sprint: Sprint, t?: Task) {
   openForm({
     title: t ? 'Edit task' : `New task in ${sprint.name}`,
-    description: t ? undefined : 'Choose more than one student to give each of them their own copy.',
+    description: t ? 'The student is told in Messages what you changed.' : 'Choose more than one student to give each of them their own copy.',
     submitLabel: t ? 'Save task' : 'Assign task',
     values: t ? { ...t, points: String(t.points) } : { due: sprint.end, priority: 'Medium', points: '3', sprintId: sprint.id },
     fields: [
@@ -133,9 +144,15 @@ export function openTaskForm(sprint: Sprint, t?: Task) {
       const row = { ...(v as Omit<Task, 'id'>), points: Number(v.points) }
       const tell = (id: string, studentId: string) => store.notify({ title: 'New task for you', body: `${row.title}. Due ${fmtDate(row.due)}.`, audience: studentId, link: `/tasks/${id}` })
       if (t) {
-        store.update('tasks', t.id, row)
-        if (row.studentId !== t.studentId) tell(t.id, row.studentId)
-        toast.success('Task saved')
+        const reassigned = row.studentId !== t.studentId
+        // A new student starts afresh, without the earlier student's proof.
+        store.update('tasks', t.id, reassigned ? { ...row, status: 'To do', proof: null, remark: '', doneOn: '' } : row)
+        const changes = changesIn(t, row)
+        if (reassigned) {
+          tell(t.id, row.studentId)
+          store.notify({ title: 'Task given to another student', body: t.title, audience: t.studentId, link: '/tasks' })
+        } else if (changes.length) tellStudent({ ...t, ...row }, `I have changed your task "${row.title}".\n${changes.join('\n')}`)
+        toast.success(reassigned || changes.length ? 'Task saved. The student is told what changed.' : 'Task saved')
         return
       }
       for (const studentId of studentIds as string[]) {

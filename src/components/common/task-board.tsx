@@ -1,12 +1,13 @@
-import { Paperclip } from 'lucide-react'
+import { Paperclip, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Person } from '@/components/common/blocks'
+import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { fmtShort, relativeDay } from '@/lib/dates'
-import { isOverdue, moveTask, pointsOf, TASK_STATUSES } from '@/lib/tasks'
+import { isOverdue, moveTask, openTaskForm, pointsOf, TASK_STATUSES } from '@/lib/tasks'
 import { cn } from '@/lib/utils'
-import { useCurrentUser, useStudentLookup } from '@/store/store'
+import { useCurrentUser, useDB, useStudentLookup } from '@/store/store'
 import type { Task, TaskStatus } from '@/types'
 
 /** Four columns. Cards move by dragging, or with the menu on each card. */
@@ -42,11 +43,15 @@ export function TaskBoard({ tasks }: { tasks: Task[] }) {
 function TaskCard({ task: t }: { task: Task }) {
   const { manages } = useCurrentUser()
   const { get } = useStudentLookup()
+  const sprint = useDB().sprints.find((s) => s.id === t.sprintId)
   const student = get(t.studentId)
   const late = isOverdue(t)
   return (
     <li draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} className={cn('bg-card cursor-grab rounded-md border p-3.5 active:cursor-grabbing', late && 'border-destructive')}>
-      <Link to={`/tasks/${t.id}`} draggable={false} className="focus-visible:ring-ring block rounded-sm font-medium outline-none hover:underline focus-visible:ring-2">{t.title}</Link>
+      <div className="flex items-start justify-between gap-2">
+        <Link to={`/tasks/${t.id}`} draggable={false} className="focus-visible:ring-ring block min-w-0 rounded-sm font-medium outline-none hover:underline focus-visible:ring-2">{t.title}</Link>
+        {manages && sprint && <Button variant="ghost" size="icon-sm" className="-mt-1.5 -mr-1.5 shrink-0" aria-label={`Edit ${t.title}`} onClick={() => openTaskForm(sprint, t)}><Pencil /></Button>}
+      </div>
       <p className={cn('mt-1 text-[13px]', late ? 'text-destructive font-semibold' : 'text-muted-foreground')}>
         {t.status === 'Done' ? `Done ${fmtShort(t.doneOn)}` : late ? `Overdue, was due ${fmtShort(t.due)}` : `Due ${fmtShort(t.due)}, ${relativeDay(t.due).toLowerCase()}`}
       </p>
