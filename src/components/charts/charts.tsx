@@ -30,14 +30,16 @@ export function Legend({ items }: { items: { label: string; color: string; value
   )
 }
 
-/** The same numbers as text, for screen readers. */
+/** The same numbers as text, for screen readers. The wrapper hides it, because a table ignores the small fixed height of sr-only and would stretch the page. */
 function ChartData({ data, x, series, label }: { data: Row[]; x: string; series: Series[]; label: string }) {
   return (
-    <table className="sr-only">
-      <caption>{label}</caption>
-      <thead><tr><th>{x}</th>{series.map((s) => <th key={s.key}>{s.label}</th>)}</tr></thead>
-      <tbody>{data.map((r) => <tr key={String(r[x])}><th>{r[x]}</th>{series.map((s) => <td key={s.key}>{r[s.key]}</td>)}</tr>)}</tbody>
-    </table>
+    <div className="sr-only">
+      <table>
+        <caption>{label}</caption>
+        <thead><tr><th>{x}</th>{series.map((s) => <th key={s.key}>{s.label}</th>)}</tr></thead>
+        <tbody>{data.map((r) => <tr key={String(r[x])}><th>{r[x]}</th>{series.map((s) => <td key={s.key}>{r[s.key]}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
   )
 }
 
