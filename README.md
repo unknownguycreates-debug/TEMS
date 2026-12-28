@@ -7,6 +7,7 @@ Plan. Execute. Track. Grow. A frontend prototype for a student branch, with samp
 Needs Node.js 20.19 or newer.
 
 ```bash
+cd frontend
 npm install
 npm run dev
 ```
@@ -72,6 +73,13 @@ The Faculty Advisor posts a grant or sponsor with its deadline, eligibility and 
 ## Folder structure
 
 ```
+frontend/             The website (React and Vite). `src/` below is inside it.
+backend/              The server (Spring Boot and PostgreSQL)
+package.json          Builds the website for Cloudflare, with wrangler.jsonc
+netlify.toml          Settings for Netlify
+```
+
+```
 src/
   assets/logos/     The four supplied logos
   components/ui/    shadcn/ui building blocks
@@ -88,13 +96,14 @@ src/
 ## Limits of this version
 
 - Messages stay in one browser. Two windows of the same browser, one for each login, show a live conversation. The WhatsApp and email buttons open those apps with the student's saved details.
-- There is no backend. Data lives in one browser and is not shared between people.
+- The demo has no backend. Data lives in one browser and is not shared between people.
 - Sign-in has no password, and access rules only control what the interface shows.
 - Profile photos are cropped and saved in that browser. Other uploads, up to 25 MB each, also stay in that browser.
 - Reminders and notifications appear inside the portal. The portal itself sends no email, WhatsApp or push messages.
 
 ## Put it online
 
-- **Cloudflare, from this repository:** in Workers & Pages, create an application from the GitHub repository. Project name `tems`, build command `npm run build`, deploy command `npx wrangler deploy`. Settings are in `wrangler.jsonc`. Every push to `main` then goes live at https://tems.unknownguycreates.workers.dev.
-- **Netlify or Vercel, from a repository:** build command `npm run build`, output folder `dist`. Page links and the no-index header are already configured.
-- **Netlify, by hand:** run `npm run build`, copy `netlify.toml` into `dist`, then drag the `dist` folder onto https://app.netlify.com/drop.
+- **Cloudflare, from this repository:** in Workers & Pages, create an application from the GitHub repository. Project name `tems`, build command `npm run build`, deploy command `npx wrangler deploy`. Keep the root folder as `/`. Settings are in `wrangler.jsonc`. Every push to `main` then goes live at https://tems.unknownguycreates.workers.dev.
+- **Netlify, from a repository:** keep the settings empty, because `netlify.toml` has them.
+- **Vercel, from a repository:** choose `frontend` as the root directory. Page links and the no-index header are already configured.
+- **Netlify, by hand:** in `frontend`, run `npm run build`, copy `../netlify.toml` into `dist`, then drag the `dist` folder onto https://app.netlify.com/drop.
