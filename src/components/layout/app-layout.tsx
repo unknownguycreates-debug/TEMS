@@ -6,6 +6,7 @@ import { SidebarContent } from '@/components/layout/sidebar'
 import { Topbar } from '@/components/layout/topbar'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
+import { BACKEND } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useCurrentUser, useSession } from '@/store/store'
 
@@ -57,7 +58,7 @@ export function AppLayout() {
         <footer className="bg-card border-t">
           <div className="mx-auto flex w-full max-w-[1360px] flex-wrap items-center justify-between gap-x-8 gap-y-4 px-4 py-4 md:px-6 lg:px-8">
             <PartnerLogos />
-            <p className="text-muted-foreground max-w-sm text-xs">Student branch prototype with sample data. This is not an official IEEE product.</p>
+            <p className="text-muted-foreground max-w-sm text-xs">{BACKEND ? '' : 'Student branch prototype with sample data. '}This is not an official IEEE product.</p>
           </div>
         </footer>
       </div>

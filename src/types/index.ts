@@ -35,6 +35,8 @@ export interface Student extends Person {
   year: number
   ieeeNo: string
   joined: ISODate
+  /** Whether the member can sign in. Set only with the backend, and only for the Faculty Advisor. */
+  account?: 'ACTIVE' | 'INVITED' | 'OFF'
 }
 
 export interface Staff extends Person {
@@ -304,4 +306,6 @@ export type Collection = keyof Database
 export interface Session {
   stakeholder: Stakeholder
   studentId: string
+  /** With the backend: which staff member signed in. */
+  staffId?: string
 }

@@ -13,6 +13,8 @@ npm run dev
 
 Open the address it prints, usually http://localhost:5173. `npm run build` makes a production build, `npm run preview` serves it, and `npm run typecheck` checks the types.
 
+To run it with real logins and a database on your own computer, see [backend/README.md](backend/README.md).
+
 ## Demo users
 
 There are two logins on the sign-in page:

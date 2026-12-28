@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useSyncExternalStore } from 'react'
 import { Controller, useForm } from 'react-hook-form'
+import { toast } from 'sonner'
 import { z } from 'zod'
 import { FileUpload } from '@/components/common/file-upload'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
@@ -12,6 +13,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { messageOf } from '@/lib/api'
 import { profileLink, type ProfileSite } from '@/lib/profile-links'
 import { cn } from '@/lib/utils'
 import type { FileRef } from '@/types'
@@ -20,7 +22,7 @@ type Option = string | { value: string; label: string }
 export interface Field {
   name: string
   label: string
-  type?: 'text' | 'textarea' | 'number' | 'date' | 'time' | 'email' | 'url' | 'select' | 'checks' | 'switch' | 'files' | 'profile'
+  type?: 'text' | 'textarea' | 'number' | 'date' | 'time' | 'email' | 'url' | 'select' | 'checks' | 'switch' | 'files' | 'profile' | 'password'
   options?: readonly Option[]
   optional?: boolean
   /** Take half the row on wider screens. */
@@ -40,6 +42,8 @@ export interface FormConfig {
   fields: Field[]
   values?: FormValues
   submitLabel: string
+  /** Sends the form to the backend first. It stays open until the backend accepts it. */
+  send?: (values: FormValues) => Promise<unknown>
   onSubmit: (values: FormValues) => void
 }
 export interface ConfirmConfig {
@@ -87,6 +91,8 @@ function ruleFor(f: Field): z.ZodType {
       return f.optional ? z.array(z.string()) : z.array(z.string()).min(1, `Choose at least one ${f.label.toLowerCase()}`)
     case 'files':
       return f.optional ? z.array(z.any()) : z.array(z.any()).min(1, 'Attach at least one file')
+    case 'password':
+      return z.string().min(1, missing) // Spaces count in a password.
     case 'switch':
       return z.boolean()
     default:
@@ -122,8 +128,14 @@ export function DialogHost() {
 function FormBody({ config }: { config: FormConfig }) {
   const schema = z.object(Object.fromEntries(config.fields.map((f) => [f.name, ruleFor(f)])))
   const defaults = Object.fromEntries(config.fields.map((f) => [f.name, config.values?.[f.name] ?? DEFAULTS[f.type ?? 'text'] ?? '']))
-  const { control, handleSubmit, formState: { errors } } = useForm<FormValues>({ resolver: zodResolver(schema) as never, defaultValues: defaults })
-  const submit = handleSubmit((values) => {
+  const { control, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormValues>({ resolver: zodResolver(schema) as never, defaultValues: defaults })
+  const submit = handleSubmit(async (values) => {
+    try {
+      await config.send?.(values)
+    } catch (e) {
+      toast.error(messageOf(e))
+      return
+    }
     set({ form: null })
     config.onSubmit(values)
   })
@@ -191,7 +203,7 @@ function FormBody({ config }: { config: FormConfig }) {
         </div>
         <DialogFooter className="border-t px-6 py-4">
           <Button type="button" variant="outline" onClick={() => set({ form: null })}>Cancel</Button>
-          <Button type="submit">{config.submitLabel}</Button>
+          <Button type="submit" disabled={isSubmitting}>{config.submitLabel}</Button>
         </DialogFooter>
       </form>
     </DialogContent>

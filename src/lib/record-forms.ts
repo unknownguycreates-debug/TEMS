@@ -2,6 +2,8 @@ import { toast } from 'sonner'
 import { openForm, type Field } from '@/components/common/dialogs'
 import { openEmail } from '@/components/common/email-dialog'
 import { upcomingEvents } from '@/lib/calendar-email'
+import { saveMember, saveOwnDetails } from '@/lib/account'
+import { BACKEND } from '@/lib/api'
 import { ACADEMIC_KINDS, ACHIEVEMENT_TYPES, ACTIVITY_CATEGORIES, DEPARTMENTS, FUNDING_TYPES } from '@/lib/constants'
 import { fmtDate, fromToday, today } from '@/lib/dates'
 import { uid } from '@/lib/format'
@@ -21,7 +23,7 @@ const PROFILE_FIELDS: Field[] = [
 export function openStudentForm(s?: Student) {
   openForm({
     title: s ? 'Edit member profile' : 'Add member',
-    description: s ? undefined : 'Add the photo from the profile page once the member is saved.',
+    description: s ? undefined : BACKEND ? 'They get an email with a link to set their password.' : 'Add the photo from the profile page once the member is saved.',
     submitLabel: s ? 'Save profile' : 'Add member',
     values: s ? { ...s, year: String(s.year) } : { year: '1', department: DEPARTMENTS[0], joined: today() },
     fields: [
@@ -36,8 +38,10 @@ export function openStudentForm(s?: Student) {
       ...PROFILE_FIELDS,
       { name: 'about', label: 'About', type: 'textarea', optional: true },
     ],
+    send: BACKEND ? (v) => saveMember({ ...(v as Student), year: Number(v.year) }, s?.id) : undefined,
     onSubmit: (v) => {
       const row = { ...v, year: Number(v.year) }
+      if (BACKEND) return void toast.success(s ? 'Profile saved' : `Member added. An invite is on its way to ${v.email}.`)
       if (s) store.update('students', s.id, row)
       else store.add('students', { ...(row as unknown as Omit<Student, 'id'>), photo: '' })
       toast.success(s ? 'Profile saved' : 'Member added')
@@ -55,7 +59,8 @@ export const openOwnDetailsForm = (person: OwnDetails, save: (v: OwnDetails) => 
       ...PROFILE_FIELDS,
       { name: 'about', label: 'About', type: 'textarea', optional: true },
     ],
-    onSubmit: (v) => (save(v as OwnDetails), toast.success('Your details are saved')),
+    send: BACKEND ? (v) => saveOwnDetails(v as OwnDetails) : undefined,
+    onSubmit: (v) => (BACKEND || save(v as OwnDetails), toast.success('Your details are saved')),
   })
 
 /** Changes who holds a position and keeps the outgoing holder in its history. Pass an empty id to leave it vacant. */

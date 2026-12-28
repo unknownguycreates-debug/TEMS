@@ -1,16 +1,17 @@
 import { addDays, parseISO } from 'date-fns'
 import { useMemo, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
-import { createSeed } from '@/data/seed'
+import { createEmpty, createSeed } from '@/data/seed'
+import { BACKEND } from '@/lib/api'
 import { FACULTY_LABEL, STUDENT_LABEL } from '@/lib/constants'
 import { fmtDate, fmtTime, isUpcoming, today, toISO } from '@/lib/dates'
 import { clearFiles } from '@/lib/files'
 import { uid } from '@/lib/format'
 import { isEligible } from '@/lib/eligibility'
 import { latestMessages, previewOf, unreadFor } from '@/lib/messages'
-import type { Collection, Database, Notification, Reminder, Session, Stakeholder, Student } from '@/types'
+import type { Collection, Database, Notification, Reminder, Session, Staff, Stakeholder, Student } from '@/types'
 
-const DB_KEY = 'sb-portal-db-v2'
+const DB_KEY = BACKEND ? 'sb-portal-backend-v1' : 'sb-portal-db-v2'
 const SESSION_KEY = 'sb-portal-session-v2'
 
 const read = <T,>(key: string): T | null => {
@@ -55,7 +56,7 @@ const upgrade = (saved: Database): Database => {
 }
 
 const saved = read<Database>(DB_KEY)
-let db: Database = saved ? upgrade(saved) : createSeed()
+let db: Database = BACKEND ? { ...createEmpty(), ...saved } : saved ? upgrade(saved) : createSeed()
 /** Each window keeps its own login, so the two sides of a chat can be open side by side. A new window starts with the last login used. */
 const ownSession = () => {
   try {
@@ -65,8 +66,10 @@ const ownSession = () => {
     return null
   }
 }
-let session: Session | null = ownSession() ?? read<Session>(SESSION_KEY)
+// With the backend, only the backend knows who is signed in.
+let session: Session | null = BACKEND ? null : (ownSession() ?? read<Session>(SESSION_KEY))
 const keepSession = () => {
+  if (BACKEND) return
   try {
     if (session) sessionStorage.setItem(SESSION_KEY, JSON.stringify(session))
     else sessionStorage.removeItem(SESSION_KEY)
@@ -83,7 +86,8 @@ const emit = () => listeners.forEach((l) => l())
 
 const commit = (next: Database) => {
   db = next
-  if (!write(DB_KEY, db)) toast.error('This browser is out of space, so the last change will not survive a refresh.', { id: 'storage' })
+  // People come from the backend and are not left behind in the browser.
+  if (!write(DB_KEY, BACKEND ? { ...db, staff: [], students: [] } : db)) toast.error('This browser is out of space, so the last change will not survive a refresh.', { id: 'storage' })
   emit()
 }
 
@@ -91,7 +95,7 @@ const commit = (next: Database) => {
 window.addEventListener('storage', (e) => {
   const next = e.key === DB_KEY && read<Database>(DB_KEY)
   if (!next) return
-  db = upgrade(next)
+  db = BACKEND ? { ...next, staff: db.staff, students: db.students } : upgrade(next)
   emit()
 })
 
@@ -129,15 +133,21 @@ export const store = {
   },
 }
 
+/** Shows the people the backend sent. */
+export const setPeople = (staff: Staff[], students: Student[]) => {
+  db = { ...db, staff, students }
+  emit()
+}
+
 export const signIn = (next: Session) => {
   session = next
-  write(SESSION_KEY, session)
+  if (!BACKEND) write(SESSION_KEY, session)
   keepSession()
   emit()
 }
 export const signOut = () => {
   session = null
-  write(SESSION_KEY, null)
+  if (!BACKEND) write(SESSION_KEY, null)
   keepSession()
   emit()
 }
@@ -153,6 +163,8 @@ export interface CurrentUser {
   photo: string
   subtitle: string
   student: Student | undefined
+  /** The staff member, when this is not a student. */
+  staff: Staff | undefined
   /** Only the Faculty Advisor manages records. Every member student has the same access, whatever position they hold. */
   manages: boolean
 }
@@ -164,15 +176,17 @@ export function useCurrentUser(): CurrentUser {
   return useMemo(() => {
     const stakeholder = current?.stakeholder ?? 'student'
     const student = stakeholder === 'student' ? students.find((s) => s.id === current?.studentId) : undefined
-    const person = student ?? staff[0]
+    const member = student ? undefined : (staff.find((s) => s.id === current?.staffId) ?? staff[0])
+    const person = student ?? member
     const held = positions.filter((p) => p.holderId === student?.id).map((p) => p.name)
     return {
       stakeholder,
       id: student?.id ?? stakeholder,
-      name: person.name,
-      photo: person.photo,
-      subtitle: stakeholder === 'faculty' ? FACULTY_LABEL : held.join(', ') || STUDENT_LABEL,
+      name: person?.name ?? '',
+      photo: person?.photo ?? '',
+      subtitle: stakeholder === 'faculty' ? (BACKEND && member?.title) || FACULTY_LABEL : held.join(', ') || STUDENT_LABEL,
       student,
+      staff: member,
       manages: stakeholder === 'faculty',
     }
   }, [current, students, staff, positions])
