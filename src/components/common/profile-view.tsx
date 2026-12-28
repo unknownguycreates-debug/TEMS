@@ -3,12 +3,14 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Facts, Panel, Portrait, RowList } from '@/components/common/blocks'
 import { ContactButtons } from '@/components/common/contact-buttons'
+import { LoginAccess } from '@/components/common/login-access'
 import { PhotoUpload } from '@/components/common/photo-upload'
 import { ProfileLinks } from '@/components/common/profile-links'
 import { StatusBadge } from '@/components/common/status-badge'
 import { VerifyActions } from '@/components/common/verify-actions'
 import { AttachedFiles } from '@/components/common/file-upload'
 import { Button } from '@/components/ui/button'
+import { BACKEND } from '@/lib/api'
 import { fmtDate } from '@/lib/dates'
 import { attendedBy, conductedBy, pastPositionsOf, positionsOf } from '@/lib/metrics'
 import { openAchievementForm, openOwnDetailsForm, openPositionForm, openStudentForm } from '@/lib/record-forms'
@@ -59,7 +61,7 @@ export function ProfileView({ student: s }: { student: Student }) {
         role={positions.map((p) => p.name).join(', ') || 'Member'}
         detail={`${s.department}, year ${s.year}`}
         links={<ProfileLinks person={s} className="mt-2.5" />}
-        controls={(own || staff) && <PhotoUpload photo={s.photo} onChange={(photo) => patch({ photo })} />}
+        controls={!BACKEND && (own || staff) && <PhotoUpload photo={s.photo} onChange={(photo) => patch({ photo })} />}
         action={staff ? <div className="flex flex-wrap gap-2"><Button asChild><Link to={`/messages/${s.id}`}><MessagesSquare />Message</Link></Button><Button variant="outline" onClick={() => openStudentForm(s)}><Pencil />Edit profile</Button></div> : own ? <Button variant="outline" onClick={() => openOwnDetailsForm(s, patch, 'Other members can see your email, phone, GitHub and LinkedIn.')}><Pencil />Edit my details</Button> : undefined}
       />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
@@ -120,6 +122,7 @@ export function ProfileView({ student: s }: { student: Student }) {
             ...((own || staff ? [['College ID', s.enrollment], ['IEEE member number', s.ieeeNo]] : []) as [string, string][]),
           ]} />
           {staff && <div className="mt-5"><ContactButtons student={s} /></div>}
+          {staff && <LoginAccess student={s} />}
         </Panel>
       </div>
     </div>

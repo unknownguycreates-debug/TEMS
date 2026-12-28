@@ -1,0 +1,48 @@
+# Settings shared by every place the backend runs. Secrets come from environment variables, never from this file.
+spring:
+  application:
+    name: tems-backend
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate # Flyway owns the tables. Hibernate only checks that they match.
+    open-in-view: false
+  session:
+    timeout: 14d
+    jdbc:
+      initialize-schema: never
+  mail:
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USER:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+      mail.smtp.auth: true
+      mail.smtp.starttls.required: true
+
+server:
+  port: ${PORT:8090}
+  servlet:
+    session:
+      cookie:
+        name: TEMS_SESSION
+        http-only: true
+        same-site: lax
+        secure: true
+        max-age: 14d
+
+tems:
+  # The address people open in the browser. Links in emails start with it.
+  website: ${WEBSITE_URL}
+  mail-from: ${MAIL_FROM}
+  send-emails: true
+  # The first Faculty Advisor. When no such account exists, it is created at startup and gets an invite email.
+  first-advisor:
+    email: ${ADVISOR_EMAIL:}
+    name: ${ADVISOR_NAME:Faculty Advisor}

@@ -1,5 +1,5 @@
 import { formatDistanceToNow } from 'date-fns'
-import { Bell, ChevronDown, LogOut, Menu, RotateCcw, Search, UserRound, UsersRound } from 'lucide-react'
+import { Bell, ChevronDown, KeyRound, LogOut, Menu, RotateCcw, Search, UserRound, UsersRound } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PersonAvatar } from '@/components/common/blocks'
@@ -9,6 +9,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DEMO_STUDENT_ID } from '@/data/seed'
+import { logout, openPasswordForm } from '@/lib/account'
+import { BACKEND, messageOf } from '@/lib/api'
 import { FACULTY_LABEL, STUDENT_LABEL } from '@/lib/constants'
 import { ayLabel, currentAY, setAcademicYear, useAcademicYear } from '@/lib/dates'
 import { cn } from '@/lib/utils'
@@ -80,6 +82,13 @@ export function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () 
   const navigate = useNavigate()
   const { ay } = useAcademicYear()
   const other = user.student ? FACULTY_LABEL : STUDENT_LABEL
+  const leave = () => {
+    if (BACKEND) logout().catch((e) => toast.error(messageOf(e))) // The page then goes to sign-in by itself.
+    else {
+      signOut()
+      navigate('/login')
+    }
+  }
   const switchLogin = () => {
     signIn(user.student ? { stakeholder: 'faculty', studentId: '' } : { stakeholder: 'student', studentId: DEMO_STUDENT_ID })
     navigate('/dashboard')
@@ -107,10 +116,14 @@ export function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () 
           <DropdownMenuLabel><span className="block">{user.name}</span><span className="text-muted-foreground block text-xs font-normal">{user.subtitle}</span></DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => navigate('/profile')}><UserRound />My profile</DropdownMenuItem>
-          <DropdownMenuItem onSelect={switchLogin}><UsersRound />Switch to {other}</DropdownMenuItem>
-          <DropdownMenuItem onSelect={reset}><RotateCcw />Reset demo data</DropdownMenuItem>
+          {BACKEND ? <DropdownMenuItem onSelect={openPasswordForm}><KeyRound />Change password</DropdownMenuItem> : (
+            <>
+              <DropdownMenuItem onSelect={switchLogin}><UsersRound />Switch to {other}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={reset}><RotateCcw />Reset demo data</DropdownMenuItem>
+            </>
+          )}
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => (signOut(), navigate('/login'))}><LogOut />Sign out</DropdownMenuItem>
+          <DropdownMenuItem onSelect={leave}><LogOut />Sign out</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

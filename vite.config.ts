@@ -6,5 +6,7 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
+  // With `npm run dev:backend`, the website talks to the Spring Boot backend on this computer.
+  server: { proxy: { '/api': 'http://localhost:8090' } },
   build: { chunkSizeWarningLimit: 700 },
 })

@@ -5,7 +5,9 @@ import { EmailHost } from '@/components/common/email-dialog'
 import { AppLayout, ManagersOnly } from '@/components/layout/app-layout'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { BACKEND } from '@/lib/api'
 import Login from '@/pages/login'
+import SetPassword from '@/pages/login-form'
 import { NotFound, RouteError } from '@/pages/not-found'
 
 const Dashboard = lazy(() => import('@/pages/dashboard'))
@@ -31,6 +33,7 @@ const FundingPage = lazy(() => import('@/pages/funding'))
 const FundingDetails = lazy(() => import('@/pages/funding/funding-details'))
 
 const router = createBrowserRouter([
+  ...(BACKEND ? [{ path: '/set-password', element: <SetPassword />, errorElement: <RouteError /> }] : []),
   { path: '/login', element: <Login />, errorElement: <RouteError /> },
   {
     path: '/',

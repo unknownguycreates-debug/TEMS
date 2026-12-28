@@ -308,3 +308,12 @@ export function createSeed(): Database {
     resources,
   })
 }
+
+/** What the portal starts with when the backend is on. Areas that are not in the backend yet still stay in the browser. */
+export function createEmpty(): Database {
+  const seed = createSeed()
+  return {
+    staff: [], students: [], positions: seed.positions.map((p) => ({ ...p, holderId: '', since: '', history: [] })),
+    achievements: [], activities: [], academic: [], reminders: [], notifications: [], funding: [], messages: [], sprints: [], tasks: [], opportunities: [], sessions: [], events: [], eventReports: [], resources: [],
+  }
+}
