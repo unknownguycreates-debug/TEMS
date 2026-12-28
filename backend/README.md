@@ -12,7 +12,7 @@ Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [N
    docker compose up --build
    ```
 
-2. In a second Terminal window, in the main folder of the project, start the website.
+2. In a second Terminal window, in the `frontend` folder, start the website.
 
    ```bash
    npm install
@@ -38,7 +38,7 @@ They are made only on your own computer, when the database is empty. The passwor
 
 Sign-in, invites, forgotten and changed passwords, member profiles and who may do what. Everything else (positions, activities, funding, tasks, messages and so on) starts empty and is still kept in the browser until its phase. Photos come in phase 2.
 
-`npm run dev` still opens the demo with sample data, which does not need the backend.
+`npm run dev` in `frontend` still opens the demo with sample data, which does not need the backend.
 
 ## Work on the code
 
