@@ -1,5 +1,5 @@
-import { Pencil, Plus } from 'lucide-react'
-import { useParams } from 'react-router-dom'
+import { ExternalLink, Pencil, Plus } from 'lucide-react'
+import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Facts, Meter, PageHeader, Panel } from '@/components/common/blocks'
 import { DataTable } from '@/components/common/data-table'
@@ -9,10 +9,10 @@ import { StatusBadge } from '@/components/common/status-badge'
 import { Button } from '@/components/ui/button'
 import { fmtDate, relativeDay } from '@/lib/dates'
 import { inr, pct } from '@/lib/format'
-import { used } from '@/lib/metrics'
+import { isFundingOpen, used } from '@/lib/metrics'
 import { openFundingForm, openReceiptForm, openSpendingForm } from '@/lib/record-forms'
 import { NotFound } from '@/pages/not-found'
-import { store, useDB } from '@/store/store'
+import { store, useCurrentUser, useDB } from '@/store/store'
 import type { Funding, FundingStatus } from '@/types'
 
 function setStatus(f: Funding, status: FundingStatus) {
@@ -23,8 +23,10 @@ function setStatus(f: Funding, status: FundingStatus) {
 
 export default function FundingDetails() {
   const { id } = useParams()
+  const user = useCurrentUser()
   const f = useDB().funding.find((x) => x.id === id)
   if (!f) return <NotFound what="funding record" />
+  if (!user.manages) return <StudentView f={f} />
   const decide = f.status === 'Applied'
   const funded = f.status === 'Approved' || f.status === 'Closed'
   return (
@@ -59,8 +61,38 @@ export default function FundingDetails() {
           ) : <p className="text-muted-foreground px-5 pb-6">{f.status === 'Rejected' ? 'This application was not approved.' : 'Tracking starts once the funding is approved.'}</p>}
         </Panel>
         <Panel title="Details">
-          <Facts columns={1} items={[['Amount', inr(f.amount)], ['Eligibility', f.eligibility], ['Application deadline', `${fmtDate(f.deadline)} (${relativeDay(f.deadline).toLowerCase()})`]]} />
+          <Facts columns={1} items={[['Amount', inr(f.amount)], ['Eligibility', f.eligibility], ['Link to apply', f.link && <a key="link" className="text-primary break-all hover:underline" href={f.link} target="_blank" rel="noopener noreferrer">{f.link}</a>], ['Application deadline', `${fmtDate(f.deadline)} (${relativeDay(f.deadline).toLowerCase()})`]]} />
           <div className="mt-5 border-t pt-4"><p className="text-muted-foreground mb-2 text-[13px]">Handled by</p>{f.ownerId ? <Member id={f.ownerId} /> : <p className="font-medium">Not assigned</p>}</div>
+        </Panel>
+      </div>
+    </div>
+  )
+}
+
+/** What a student sees: who can apply, by when and where. The branch's own money is left out. */
+function StudentView({ f }: { f: Funding }) {
+  const open = isFundingOpen(f)
+  return (
+    <div className="grid grid-cols-1 gap-6">
+      <PageHeader title={f.title} description={`${f.type} from ${f.provider}`} badge={<StatusBadge status={open ? 'Open' : 'Closed'} />} />
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+        <Panel title="Details" className="lg:col-span-2">
+          <Facts items={[['Amount', inr(f.amount)], ['Application deadline', open ? `${fmtDate(f.deadline)} (${relativeDay(f.deadline).toLowerCase()})` : fmtDate(f.deadline)], ['Eligibility', f.eligibility]]} />
+          {f.ownerId && <div className="mt-5 border-t pt-4"><p className="text-muted-foreground mb-2 text-[13px]">Handled by</p><Member id={f.ownerId} /></div>}
+        </Panel>
+        <Panel title="Apply">
+          {!open ? <p className="text-muted-foreground">Applications are closed.</p>
+            : f.link ? (
+              <div className="grid gap-3">
+                <p className="text-muted-foreground">Applications are taken on the official site.</p>
+                <Button asChild><a href={f.link} target="_blank" rel="noopener noreferrer"><ExternalLink />Apply on the official site</a></Button>
+              </div>
+            ) : (
+              <div className="grid gap-3">
+                <p className="text-muted-foreground">No link has been added yet. Ask the Faculty Advisor how to apply.</p>
+                <Button variant="outline" asChild><Link to={`/messages?about=${encodeURIComponent(`/funding/${f.id}`)}`}>Message the Faculty Advisor</Link></Button>
+              </div>
+            )}
         </Panel>
       </div>
     </div>

@@ -60,7 +60,7 @@ export function ProfileView({ student: s }: { student: Student }) {
         detail={`${s.department}, year ${s.year}`}
         links={<ProfileLinks person={s} className="mt-2.5" />}
         controls={(own || staff) && <PhotoUpload photo={s.photo} onChange={(photo) => patch({ photo })} />}
-        action={staff ? <div className="flex flex-wrap gap-2"><Button asChild><Link to={`/messages/${s.id}`}><MessagesSquare />Message</Link></Button><Button variant="outline" onClick={() => openStudentForm(s)}><Pencil />Edit profile</Button></div> : own ? <Button variant="outline" onClick={() => openOwnDetailsForm(s, patch)}><Pencil />Edit my details</Button> : undefined}
+        action={staff ? <div className="flex flex-wrap gap-2"><Button asChild><Link to={`/messages/${s.id}`}><MessagesSquare />Message</Link></Button><Button variant="outline" onClick={() => openStudentForm(s)}><Pencil />Edit profile</Button></div> : own ? <Button variant="outline" onClick={() => openOwnDetailsForm(s, patch, 'Other members can see your email, phone, GitHub and LinkedIn.')}><Pencil />Edit my details</Button> : undefined}
       />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
         <div className="grid grid-cols-1 gap-6 lg:col-span-2">
@@ -113,7 +113,12 @@ export function ProfileView({ student: s }: { student: Student }) {
           </div>
         </div>
         <Panel title="Details">
-          <Facts columns={1} items={[['Member since', fmtDate(s.joined)], ...((own || staff ? [['College ID', s.enrollment], ['IEEE member number', s.ieeeNo], ['Email', s.email], ['Phone', s.phone]] : []) as [string, string][])]} />
+          <Facts columns={1} items={[
+            ['Email', s.email && <a key="email" className="text-primary hover:underline" href={`mailto:${s.email}`}>{s.email}</a>],
+            ['Phone', s.phone && <a key="phone" className="text-primary hover:underline" href={`tel:${s.phone.replace(/[^\d+]/g, '')}`}>{s.phone}</a>],
+            ['Member since', fmtDate(s.joined)],
+            ...((own || staff ? [['College ID', s.enrollment], ['IEEE member number', s.ieeeNo]] : []) as [string, string][]),
+          ]} />
           {staff && <div className="mt-5"><ContactButtons student={s} /></div>}
         </Panel>
       </div>

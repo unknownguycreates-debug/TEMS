@@ -18,13 +18,13 @@ Open the address it prints, usually http://localhost:5173. `npm run build` makes
 There are two logins on the sign-in page:
 
 - **Faculty Advisor** manages every record: activities, event dashboards, attendance, achievements, positions (on member profiles), the calendar, reminders, funding and reports.
-- **Member Student** has a profile, activities, achievements and reminders. Every member sees the same dashboard and menu, without Funding. Members on an event team also see Event Dashboards. A position such as Chairperson or Treasurer shows on the profile and unlocks nothing extra.
+- **Member Student** has a profile, activities, achievements and reminders. Every member sees the same dashboard and menu, including the funding the Faculty Advisor posts. Members on an event team also see Event Dashboards. A position such as Chairperson or Treasurer shows on the profile and unlocks nothing extra.
 
 Member Student opens one sample profile. Use the account menu to switch between the two logins or reset the demo data.
 
 ## What it covers
 
-Profiles with photos, GitHub and LinkedIn links, positions and responsibilities, achievements, activities conducted and attended, the academic calendar, reminders and notifications, funding (Faculty Advisor only), and private messages between the Faculty Advisor and each student.
+Profiles with photos, email, phone, GitHub and LinkedIn that every member can see, positions and responsibilities, achievements, activities conducted and attended, the academic calendar, reminders and notifications, funding, and private messages between the Faculty Advisor and each student.
 
 ## Activity flow
 
@@ -62,6 +62,10 @@ Posting a reminder opens an email drafted from it, addressed to everyone the rem
 ## Digital locker
 
 Opportunities stay hidden until the Faculty Advisor verifies them. Eligible members are then notified and can apply. The applicant list downloads as an Excel file. The Resources tab is shared by both logins.
+
+## Funding
+
+The Faculty Advisor posts a grant or sponsor with its deadline, eligibility and the link to apply. Students are notified, and apply on that site. Money received, spending and activity budgets are visible to the Faculty Advisor only.
 
 ## Folder structure
 

@@ -50,9 +50,7 @@ const upgrade = (saved: Database): Database => {
       feedback: a.feedback ?? [],
       reminderReadBy: a.reminderReadBy ?? [],
     })),
-    // Funding is no longer shown to members, so nothing sent to them may point to it.
-    reminders: saved.reminders.map((r) => (r.id === 'r4' ? { ...r, audience: 'faculty' } : r)),
-    notifications: saved.notifications.filter((n) => n.audience === 'faculty' || !n.link.startsWith('/funding')),
+    funding: saved.funding.map((f) => ({ ...f, link: f.link ?? fresh.funding.find((x) => x.id === f.id)?.link ?? '' })),
   }
 }
 

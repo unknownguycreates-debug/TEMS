@@ -54,7 +54,7 @@ export default function StudentDashboard({ me }: { me: Student }) {
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Panel title="Academic calendar" action={<PanelLink to="/calendar">Open calendar</PanelLink>} flush>
-          <RowList rows={comingUp(db, false).slice(0, 5)} empty="Nothing scheduled." render={(u) => ({ to: u.to, title: u.title, detail: u.detail, aside: <span className="text-right"><span className="block font-semibold">{fmtShort(u.date)}</span><span className="text-muted-foreground block text-xs">{relativeDay(u.date)}</span></span> })} />
+          <RowList rows={comingUp(db).slice(0, 5)} empty="Nothing scheduled." render={(u) => ({ to: u.to, title: u.title, detail: u.detail, aside: <span className="text-right"><span className="block font-semibold">{fmtShort(u.date)}</span><span className="text-muted-foreground block text-xs">{relativeDay(u.date)}</span></span> })} />
         </Panel>
         <Panel title="My achievements" action={<PanelLink to="/achievements">View all</PanelLink>} flush>
           <RowList rows={achievements.slice(0, 5)} empty="Add your first award, paper or certificate." render={(a) => ({ to: '/achievements', title: a.title, detail: a.issuer, aside: <StatusBadge status={a.status} /> })} />

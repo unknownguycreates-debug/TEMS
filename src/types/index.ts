@@ -155,7 +155,10 @@ export interface Funding extends Entity {
   type: 'IEEE Grant' | 'Sponsorship' | 'Institute Funding'
   amount: number
   eligibility: string
+  /** Page where applications are made. Empty when there is none. */
+  link: string
   deadline: ISODate
+  /** Where the branch stands with it. Students only see whether it is still open. */
   status: FundingStatus
   ownerId: string
   received: number

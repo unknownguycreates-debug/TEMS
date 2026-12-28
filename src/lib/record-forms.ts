@@ -46,9 +46,9 @@ export function openStudentForm(s?: Student) {
 }
 
 type OwnDetails = Pick<Student, 'email' | 'phone' | 'about' | 'github' | 'linkedin'>
-export const openOwnDetailsForm = (person: OwnDetails, save: (v: OwnDetails) => void) =>
+export const openOwnDetailsForm = (person: OwnDetails, save: (v: OwnDetails) => void, description?: string) =>
   openForm({
-    title: 'Edit my details', submitLabel: 'Save details', values: person,
+    title: 'Edit my details', description, submitLabel: 'Save details', values: person,
     fields: [
       { name: 'email', label: 'College email', type: 'email', half: true },
       { name: 'phone', label: 'Phone', half: true, optional: true },
@@ -234,6 +234,7 @@ export function openReminderForm(by: string, r?: Reminder, values?: Partial<Remi
 export function openFundingForm(f?: Funding) {
   openForm({
     title: f ? 'Edit funding' : 'Add funding',
+    description: f ? undefined : 'Students are notified. They see the details and apply on the link you add.',
     submitLabel: f ? 'Save funding' : 'Add funding',
     values: f ? { ...f, ownerId: f.ownerId || 'none' } : { type: 'IEEE Grant', deadline: fromToday(30), ownerId: 'none' },
     fields: [
@@ -243,13 +244,17 @@ export function openFundingForm(f?: Funding) {
       { name: 'amount', label: 'Amount in rupees', type: 'number', half: true },
       { name: 'deadline', label: 'Application deadline', type: 'date', half: true },
       { name: 'eligibility', label: 'Eligibility', type: 'textarea' },
+      { name: 'link', label: 'Link to apply', type: 'url', optional: true },
       { name: 'ownerId', label: 'Handled by', type: 'select', options: [{ value: 'none', label: 'Not assigned' }, ...studentOptions()] },
     ],
     onSubmit: (v) => {
       const row = { ...v, ownerId: v.ownerId === 'none' ? '' : v.ownerId }
       if (f) store.update('funding', f.id, row)
-      else store.add('funding', { ...(row as unknown as Omit<Funding, 'id'>), status: 'Open', received: 0, spending: [] })
-      toast.success(f ? 'Funding saved' : 'Funding added')
+      else {
+        const created = store.add('funding', { ...(row as unknown as Omit<Funding, 'id'>), status: 'Open', received: 0, spending: [] })
+        store.notify({ title: 'New funding posted', body: `${created.title}, from ${created.provider}. Apply by ${fmtDate(created.deadline)}.`, audience: 'student', link: `/funding/${created.id}` })
+      }
+      toast.success(f ? 'Funding saved' : 'Funding added. Students are notified.')
     },
   })
 }

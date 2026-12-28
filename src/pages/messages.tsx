@@ -14,6 +14,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { CHAT_LIMIT_MB, saveFiles } from '@/lib/files'
 import { conversationOf, latestMessages, previewOf, unreadFor } from '@/lib/messages'
 import { cn } from '@/lib/utils'
+import { isFundingOpen } from '@/lib/metrics'
 import { NotFound } from '@/pages/not-found'
 import { store, useCurrentUser, useDB, useStudentLookup } from '@/store/store'
 import type { FileRef, Student } from '@/types'
@@ -98,6 +99,7 @@ function Conversation({ student }: { student: Student }) {
       .filter((a) => a.status !== 'Completed' || a.conductedBy.includes(student.id) || a.participants.some((p) => p.studentId === student.id))
       .map((a) => ({ label: a.title, to: `/activities/${a.id}` })),
     ...db.tasks.filter((t) => t.studentId === student.id).map((t) => ({ label: t.title, to: `/tasks/${t.id}` })),
+    ...db.funding.filter(isFundingOpen).map((f) => ({ label: f.title, to: `/funding/${f.id}` })),
     ...db.opportunities.filter((o) => o.status === 'Verified').map((o) => ({ label: o.title, to: `/locker/${o.id}` })),
     ...db.achievements.filter((a) => a.studentId === student.id).map((a) => ({ label: a.title, to: `/members/${student.id}#${a.id}` })),
   ]

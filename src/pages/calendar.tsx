@@ -24,7 +24,7 @@ export const calendarItems = (db: Database, manages: boolean): CalendarItem[] =>
   ...db.academic.flatMap((d) => daysOf(d).map((date) => ({ id: `${d.id}-${date}`, date, title: d.title, kind: 'academic' as const, to: '/calendar/dates' }))),
   ...db.activities.filter((a) => a.status !== 'Returned').map((a) => ({ id: a.id, date: a.date, time: a.time, title: a.title, kind: 'activity' as const, to: `/activities/${a.id}` })),
   ...db.opportunities.filter((o) => o.status === 'Verified' && o.deadline).map((o) => ({ id: o.id, date: o.deadline, title: `Apply: ${o.title}`, kind: 'funding' as const, to: `/locker/${o.id}` })),
-  ...db.funding.filter((f) => manages && (f.status === 'Open' || f.status === 'Applied')).map((f) => ({ id: f.id, date: f.deadline, title: `Closes: ${f.title}`, kind: 'funding' as const, to: `/funding/${f.id}` })),
+  ...db.funding.filter((f) => f.status === 'Open' || (manages && f.status === 'Applied')).map((f) => ({ id: f.id, date: f.deadline, title: `Closes: ${f.title}`, kind: 'funding' as const, to: `/funding/${f.id}` })),
 ]
 
 export default function Calendar() {

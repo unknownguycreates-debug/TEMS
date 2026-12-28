@@ -19,15 +19,14 @@ const SHARED = [
   item('/activities', 'Activities', CalendarCheck),
   item('/attendance', 'Attendance', ClipboardCheck),
   item('/locker', 'Digital Locker', Archive),
+  item('/funding', 'Funding', Banknote),
   item('/calendar', 'Academic Calendar', CalendarDays),
   item('/reminders', 'Reminders', Bell),
   item('/messages', 'Messages', MessagesSquare),
 ]
-const FUNDING = item('/funding', 'Funding', Banknote)
-
 const EVENTS = item('/events', 'Event Dashboards', PanelsTopLeft)
 
-/** Every member student sees the same areas. Event dashboards appear only for those on the team of an open event, and Funding is for the Faculty Advisor only. */
+/** Every member student sees the same areas. Event dashboards appear only for those on the team of an open event. */
 export const navigationFor = (user: CurrentUser, db: Database) =>
-  user.student ? [DASHBOARD, PROFILE, ...(eventsFor(db, user).length ? [EVENTS] : []), ...SHARED] : [DASHBOARD, EVENTS, ...SHARED, FUNDING]
+  user.student ? [DASHBOARD, PROFILE, ...(eventsFor(db, user).length ? [EVENTS] : []), ...SHARED] : [DASHBOARD, EVENTS, ...SHARED]
 export const allNavItems = (user: CurrentUser, db: Database) => (user.student ? navigationFor(user, db) : [...navigationFor(user, db), PROFILE])

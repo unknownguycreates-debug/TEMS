@@ -8,6 +8,8 @@ type InYear = (iso: string) => boolean
 
 export const planned = (a: Activity) => sum(a.budget, (b) => b.planned)
 export const spent = (a: Activity) => sum(a.budget, (b) => b.actual)
+/** Students can still apply. */
+export const isFundingOpen = (f: Funding) => f.status === 'Open' && isUpcoming(f.deadline)
 export const used = (f: Funding) => sum(f.spending, (s) => s.amount)
 
 /** Earlier terms of one member, across all positions. */
