@@ -2,6 +2,8 @@
 
 Java 21, Spring Boot and PostgreSQL. It runs on your own computer, with a test inbox that catches every email, so nothing reaches a real person.
 
+What is built and what comes next is in [PHASES.md](PHASES.md).
+
 ## Run it on a Mac
 
 Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [Node.js](https://nodejs.org) 20.19 or newer, and open Docker Desktop once. Java is not needed.
