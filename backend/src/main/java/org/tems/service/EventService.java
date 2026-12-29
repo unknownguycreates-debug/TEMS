@@ -1,13 +1,10 @@
 package org.tems.service;
 
 import java.math.BigDecimal;
-import java.security.SecureRandom;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
@@ -17,7 +14,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.tems.dao.AuditLogDao;
-import org.tems.dto.EventDtos.Code;
 import org.tems.dto.EventDtos.Create;
 import org.tems.dto.EventDtos.Event;
 import org.tems.dto.EventDtos.EventReport;
@@ -36,11 +32,6 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 @Transactional
 public class EventService {
-    private static final int MAX_WRONG_CODES = 5;
-    private static final Duration LOCK = Duration.ofMinutes(15);
-    /** Letters and digits that look or sound alike, such as O and 0, are left out because the code is read aloud and typed. */
-    private static final String SYMBOLS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-
     /** An event that this person may work on. */
     private record Entered(UUID activityId, Held activity) {}
 
@@ -51,9 +42,9 @@ public class EventService {
     private final AuditLogDao audit;
     private final JsonMapper json;
     private final Clock clock;
-    private final SecureRandom random = new SecureRandom();
+    private final AttendanceCodes codes;
 
-    EventService(JdbcClient jdbc, ActivityService activities, EventTeamService teams, FileStore files, AuditLogDao audit, JsonMapper json, Clock clock) {
+    EventService(JdbcClient jdbc, ActivityService activities, EventTeamService teams, FileStore files, AuditLogDao audit, JsonMapper json, Clock clock, AttendanceCodes codes) {
         this.jdbc = jdbc;
         this.activities = activities;
         this.teams = teams;
@@ -61,6 +52,7 @@ public class EventService {
         this.audit = audit;
         this.json = json;
         this.clock = clock;
+        this.codes = codes;
     }
 
     @Transactional(readOnly = true)
@@ -162,7 +154,7 @@ public class EventService {
     public void startAttendance(Viewer viewer, UUID id) {
         var event = enter(viewer, id);
         if (event.activity().date().isAfter(activities.today())) throw ApiException.invalid("Attendance starts on the day of the event.");
-        String code = random.ints(6, 0, SYMBOLS.length()).mapToObj(i -> String.valueOf(SYMBOLS.charAt(i))).collect(Collectors.joining());
+        String code = codes.next();
         jdbc.sql("update events set code = ? where id = ?").params(code, id).update();
         audit.add(viewer.userId(), "event attendance started", event.activity().title());
     }
@@ -172,35 +164,6 @@ public class EventService {
         jdbc.sql("update events set code = '' where id = ?").param(id).update();
         markRestAbsent(event.activityId());
         audit.add(viewer.userId(), "event attendance ended", event.activity().title());
-    }
-
-    /** Marks this student present at the event with this code, and returns its title. A refusal must not undo the count of wrong codes. */
-    @Transactional(noRollbackFor = ApiException.class)
-    public String markPresent(Viewer viewer, Code body) {
-        if (viewer.studentId() == null) throw ApiException.forbidden("Only member students mark their attendance with a code.");
-        // Locked, so codes sent at the same moment are counted one by one.
-        String collegeId = jdbc.sql("select enrollment from students where id = ? for no key update").param(viewer.studentId()).query(String.class).single();
-        if (!clean(collegeId).equals(clean(body.collegeId()))) throw ApiException.invalid("This is not your college ID. You can only mark your own attendance.");
-        var now = OffsetDateTime.now(clock);
-        if (exists("select exists (select 1 from code_tries where student_id = ? and locked_until > ?)", viewer.studentId(), now))
-            throw ApiException.invalid("Too many wrong codes. Wait 15 minutes, or ask the event team to mark you present.");
-        record Found(UUID activityId, String title) {}
-        // The event is locked too, so nobody is marked present after attendance has ended.
-        var found = jdbc.sql("select a.id as activity_id, a.title from events e join activities a on a.id = e.activity_id where e.code = ? and e.status = 'Open' for share of e")
-                .param(clean(body.code())).query(Found.class).optional().orElse(null);
-        if (found == null) {
-            int failed = jdbc.sql("""
-                    insert into code_tries (student_id, failed) values (?, 1)
-                    on conflict (student_id) do update set failed = code_tries.failed + 1 returning failed
-                    """).param(viewer.studentId()).query(Integer.class).single();
-            if (failed >= MAX_WRONG_CODES) jdbc.sql("update code_tries set failed = 0, locked_until = ? where student_id = ?").params(now.plus(LOCK), viewer.studentId()).update();
-            throw ApiException.invalid("No open attendance session has this code. Check it with the person who gave it to you.");
-        }
-        jdbc.sql("delete from code_tries where student_id = ?").param(viewer.studentId()).update();
-        int marked = jdbc.sql("update registrations set attendance = 'Present' where activity_id = ? and student_id = ?")
-                .params(found.activityId(), viewer.studentId()).update();
-        if (marked == 0) throw ApiException.invalid("You are not registered for " + found.title() + ". Ask the event team to register you.");
-        return found.title();
     }
 
     /** Ends the event: marks the rest absent, completes the activity and saves the report. */
@@ -281,10 +244,6 @@ public class EventService {
 
     private static void changed(int rows) {
         if (rows == 0) throw ApiException.notFound("event task");
-    }
-
-    private static String clean(String text) {
-        return text.replaceAll("\\s", "").toUpperCase(Locale.ROOT);
     }
 
     private static <T> Map<UUID, List<T>> group(List<T> rows, Function<T, UUID> key) {

@@ -3,6 +3,8 @@ package org.tems.service;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Locale;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -40,14 +42,16 @@ public class ActivityService {
     private final FileStore files;
     private final EventTeamService teams;
     private final AuditLogDao audit;
+    private final NotificationService notifications;
     private final Clock clock;
     private final ZoneId zone;
 
-    ActivityService(JdbcClient jdbc, FileStore files, EventTeamService teams, AuditLogDao audit, Clock clock, TemsProperties settings) {
+    ActivityService(JdbcClient jdbc, FileStore files, EventTeamService teams, AuditLogDao audit, NotificationService notifications, Clock clock, TemsProperties settings) {
         this.jdbc = jdbc;
         this.files = files;
         this.teams = teams;
         this.audit = audit;
+        this.notifications = notifications;
         this.clock = clock;
         this.zone = ZoneId.of(settings.zone());
     }
@@ -92,6 +96,7 @@ public class ActivityService {
                         viewer.manages() ? "Approved" : "Proposed", viewer.studentId()).update();
         conductors(id, body.conductedBy());
         audit.add(viewer.userId(), viewer.manages() ? "activity added" : "activity proposed", body.title());
+        if (viewer.manages()) announce(id);
         return id;
     }
 
@@ -124,6 +129,17 @@ public class ActivityService {
                 .params(decision.approved() ? "Approved" : "Returned", decision.approved() ? "" : decision.remark().strip(), id).update();
         audit.add(viewer.userId(), decision.approved() ? "activity approved" : "activity sent back", held.title());
         if (decision.team() != null) teams.create(viewer, id, held.title(), decision.team());
+        if (decision.approved()) announce(id);
+    }
+
+    /** Tells every student that registration is open. An activity entered after its day is not announced. */
+    private void announce(UUID id) {
+        record Open(String title, LocalDate date, String time, String venue) {}
+        var a = jdbc.sql("select title, date, time, venue from activities where id = ?").param(id).query(Open.class).single();
+        if (a.date().isBefore(today())) return;
+        notifications.tellStudents("Registration is open: " + a.title(), "%s at %s, %s.".formatted(
+                a.date().format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)), a.time(),
+                a.venue().isEmpty() ? "venue to be announced" : a.venue()), "/activities/" + id);
     }
 
     public void complete(Viewer viewer, UUID id) {

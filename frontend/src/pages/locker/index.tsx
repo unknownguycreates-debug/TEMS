@@ -7,6 +7,7 @@ import { RecordActions, removeRecord } from '@/components/common/record-actions'
 import { StatusBadge } from '@/components/common/status-badge'
 import { Button } from '@/components/ui/button'
 import { fmtDate, isUpcoming, relativeDay } from '@/lib/dates'
+import { useLiveRecords } from '@/lib/records'
 import { isEligible } from '@/lib/eligibility'
 import { isOpen, openOpportunityForm, openResourceForm, OPPORTUNITY_TYPES, RESOURCE_CATEGORIES } from '@/lib/opportunities'
 import { useCurrentUser, useDB } from '@/store/store'
@@ -15,6 +16,7 @@ import type { Opportunity } from '@/types'
 export default function Locker({ view = 'opportunities' }: { view?: 'opportunities' | 'resources' }) {
   const { manages, student: me } = useCurrentUser()
   const navigate = useNavigate()
+  useLiveRecords()
   const add = () => openOpportunityForm({ suggestedBy: me?.id, onDone: (id) => navigate(`/locker/${id}`) })
   return (
     <div className="grid grid-cols-1 gap-6">
@@ -58,7 +60,7 @@ function Opportunities() {
           search={(o) => `${o.title} ${o.provider}`}
           searchLabel="Search opportunities"
           filters={[{ label: 'Type', options: OPPORTUNITY_TYPES, match: (o, v) => o.type === v }]}
-          empty={{ title: 'No opportunities yet', body: manages ? 'Add a grant, scholarship or competition, then verify it.' : 'You are notified when one you can apply for is published.' }}
+          empty={{ title: 'No opportunities yet', body: manages ? 'Add a grant, scholarship or competition, then verify it.' : 'You get a message when one is published.' }}
           onRowClick={(o) => navigate(`/locker/${o.id}`)}
           columns={[
             { header: 'Opportunity', cell: (o) => <span className="block max-w-80 whitespace-normal"><span className="block font-medium">{o.title}</span><span className="text-muted-foreground text-xs">{o.provider}</span></span>, sort: (o) => o.title },

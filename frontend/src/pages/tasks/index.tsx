@@ -15,7 +15,8 @@ import { daysUntil, fmtDate, relativeDay, today } from '@/lib/dates'
 import { EMAIL_TEMPLATES } from '@/lib/email-templates'
 import { eventTasksFor, isLate } from '@/lib/events'
 import { pct, plural } from '@/lib/format'
-import { useLiveRecords } from '@/lib/records'
+import { BACKEND } from '@/lib/api'
+import { act, useLiveRecords } from '@/lib/records'
 import { burndown, currentSprint, donePoints, emailPlan, isOverdue, openCarryOverForm, openSprintForm, openTaskForm, pointsOf } from '@/lib/tasks'
 import { store, useCurrentUser, useDB, useStudentLookup } from '@/store/store'
 import type { Sprint, Task } from '@/types'
@@ -59,6 +60,7 @@ export default function Tasks({ view = 'board' }: { view?: View }) {
     confirmAction({
       title: `Delete ${sprint.name}?`, body: `This also deletes its ${plural(tasks.length, 'task')} and their proof.`, confirmLabel: 'Delete sprint', destructive: true,
       onConfirm: () => {
+        if (BACKEND) return void act('DELETE', `/sprints/${sprint.id}`, 'Sprint deleted')
         tasks.forEach((t) => store.remove('tasks', t.id))
         store.remove('sprints', sprint.id)
         toast.success('Sprint deleted')

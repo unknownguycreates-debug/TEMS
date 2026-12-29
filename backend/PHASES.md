@@ -8,7 +8,7 @@ Each phase covers the database tables, the Spring Boot code, its tests and the w
 | --- | --- | --- |
 | [1. Base and logins](#phase-1-base-and-logins) | Your computer | Done. Tried on your Mac |
 | [2. Main records](#phase-2-main-records) | Your computer | Built and tested. Next: try it on your Mac |
-| [3. Daily work](#phase-3-daily-work) | Your computer | Started: event dashboards are built and tested |
+| [3. Daily work](#phase-3-daily-work) | Your computer | Built and tested. Next: try it on your Mac |
 | [4. Chat and emails](#phase-4-chat-and-emails) | Your computer | Not started |
 | [5. Move to the server](#phase-5-move-to-the-server) | Oracle Cloud | Not started |
 | [6. Trial and switch](#phase-6-trial-and-switch) | Oracle Cloud | Not started |
@@ -63,13 +63,13 @@ A phase is finished when its tests pass, its screens work in a browser for each 
 
 **Tables:** `sprints`, `tasks`, `task_proofs`, `attendance_sessions`, `attendance_marks`, `events`, `event_team`, `event_tasks`, `event_updates`, `event_files`, `event_reports`, `event_report_files`, `code_tries`, `opportunities`, `applications`, `resources`.
 
-- [ ] Sprints and tasks. A student uploads proof, and the Faculty Advisor accepts it or sends it back
-- [ ] Attendance sessions with a code, such as weekly meetings
+- [x] Sprints and tasks. A student uploads proof, and the Faculty Advisor accepts it or sends it back
+- [x] Attendance sessions with a code, such as weekly meetings
 - [x] Event attendance with a code. After 5 wrong codes, a student waits 15 minutes
 - [x] The Faculty Advisor gives students an event dashboard while approving an activity, and can change the team later
 - [x] Event dashboards with tasks, updates and files, open only to the team while the event is open. Only the Faculty Advisor gives and changes tasks, and a student sets the status of their own. They also show on the Tasks page of both
 - [x] Event reports that stay after the dashboard is deleted
-- [ ] Digital locker: verified opportunities, eligibility checks, applications and resources
+- [x] Digital locker: verified opportunities, eligibility checks, applications and resources. An application answers questions that fit the type of opportunity and needs at least one file
 
 **You can test:** giving a task and receiving its proof, and taking attendance from two browsers.
 
@@ -80,7 +80,9 @@ A phase is finished when its tests pass, its screens work in a browser for each 
 - [ ] Private chat between the Faculty Advisor and each student, with files up to 10 MB
 - [ ] Notifications inside the portal
 - [ ] Reminders, emailed as soon as they are posted
-- [ ] Calendar and approved activity emails, sent after the Faculty Advisor checks the draft
+- [x] A notification and an email to every student, sent at once, when an activity opens for registration or a locker resource is published
+- [x] A message in the portal and an email to every student, sent at once, when an opportunity is published
+- [ ] Calendar date emails, sent after the Faculty Advisor checks the draft
 - [ ] Automatic emails at 8 AM: a task due tomorrow, an overdue task (then every 3 days), and a registered activity tomorrow
 - [ ] A daily limit of 450 emails, with password emails first
 - [ ] A list of emails that could not be sent

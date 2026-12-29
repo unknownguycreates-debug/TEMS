@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.tems.dto.ActivityDtos.Attendance;
-import org.tems.dto.EventDtos.Code;
 import org.tems.dto.EventDtos.Create;
 import org.tems.dto.EventDtos.Event;
 import org.tems.dto.EventDtos.EventReport;
@@ -142,12 +141,6 @@ class EventController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void endAttendance(@AuthenticationPrincipal String userId, @PathVariable UUID id) {
         events.endAttendance(viewers.of(userId), id);
-    }
-
-    /** A registered student marks their own attendance with the code of the event. */
-    @PostMapping("/attendance")
-    Map<String, String> markPresent(@AuthenticationPrincipal String userId, @Valid @RequestBody Code body) {
-        return Map.of("title", events.markPresent(viewers.of(userId), body));
     }
 
     @GetMapping("/event-reports")

@@ -1,6 +1,8 @@
 import { addDays, eachDayOfInterval, format, parseISO } from 'date-fns'
 import { toast } from 'sonner'
 import { openForm } from '@/components/common/dialogs'
+import { BACKEND } from '@/lib/api'
+import { act, change, saveProof } from '@/lib/records'
 import { daysUntil, fmtDate, fromToday, today, toISO } from '@/lib/dates'
 import { plural, sum } from '@/lib/format'
 import { studentOptions } from '@/lib/record-forms'
@@ -36,11 +38,12 @@ export function burndown(sprint: Sprint, tasks: Task[]) {
   })
 }
 
-/** Task decisions are also posted in the student's chat, where they can reply. */
+/** Task decisions are also posted in the student's chat, where they can reply. With the backend, chat waits for phase 4. */
 const tellStudent = (t: Task, body: string) =>
   store.add('messages', { studentId: t.studentId, from: 'faculty', body, date: new Date().toISOString(), read: false, link: { label: t.title, to: `/tasks/${t.id}` } })
 
 export function acceptTask(t: Task) {
+  if (BACKEND) return void act('PUT', `/tasks/${t.id}/decision`, 'Accepted', { accepted: true, remark: '' })
   store.update('tasks', t.id, { status: 'Done', doneOn: today(), remark: '' })
   tellStudent(t, `I have accepted your work on "${t.title}". Well done.`)
   toast.success('Accepted. The student is told in Messages.')
@@ -48,9 +51,11 @@ export function acceptTask(t: Task) {
 
 export const sendBackTask = (t: Task) =>
   openForm({
-    title: 'Send back for changes', description: 'Your reason is posted in the student\'s chat.', submitLabel: 'Send back',
+    title: 'Send back for changes', description: BACKEND ? 'The student sees your reason on the task.' : 'Your reason is posted in the student\'s chat.', submitLabel: 'Send back',
     fields: [{ name: 'remark', label: 'What should change?', type: 'textarea' }],
+    send: BACKEND ? ({ remark }) => change('PUT', `/tasks/${t.id}/decision`, { accepted: false, remark }) : undefined,
     onSubmit: ({ remark }) => {
+      if (BACKEND) return void toast.success('Sent back')
       store.update('tasks', t.id, { status: 'In progress', remark })
       tellStudent(t, `"${t.title}" needs changes: ${remark}`)
       toast.success('Sent back. The reason is in the student\'s chat.')
@@ -65,6 +70,9 @@ export function openProofForm(t: Task, values = t.proof ?? undefined) {
       { name: 'link', label: 'Link', type: 'url', optional: true },
       { name: 'note', label: 'Note for the Faculty Advisor', type: 'textarea', optional: true },
     ],
+    send: BACKEND ? async ({ files, link, note }) => {
+      if (files.length || link) await saveProof(t.id, files, link, note)
+    } : undefined,
     onSubmit: ({ files, link, note }) => {
       const proof = { files, link, note, date: today() }
       if (!files.length && !link) {
@@ -72,6 +80,7 @@ export function openProofForm(t: Task, values = t.proof ?? undefined) {
         openProofForm(t, proof)
         return
       }
+      if (BACKEND) return void toast.success('Sent for review')
       store.update('tasks', t.id, { status: 'In review', proof })
       store.notify({ title: 'Task ready for review', body: `${t.title}, by ${store.get().students.find((s) => s.id === t.studentId)?.name}.`, audience: 'faculty', link: `/tasks/${t.id}` })
       toast.success('Sent for review')
@@ -92,6 +101,7 @@ export function moveTask(t: Task, to: TaskStatus, manages: boolean) {
     else acceptTask(t)
   } else if (manages && t.status === 'In review') sendBackTask(t)
   else if (!manages && t.status === 'Done') toast.error('This task is already accepted.')
+  else if (BACKEND) void act('PUT', `/tasks/${t.id}/status`, undefined, { status: to })
   else store.update('tasks', t.id, { status: to, doneOn: '' })
 }
 
@@ -104,7 +114,15 @@ export function openSprintForm(s?: Sprint, onDone?: (id: string) => void) {
       { name: 'start', label: 'Starts', type: 'date', half: true },
       { name: 'end', label: 'Ends', type: 'date', half: true },
     ],
+    send: BACKEND ? async (v) => {
+      if (s) await change('PUT', `/sprints/${s.id}`, v)
+      else v.id = (await change<{ id: string }>('POST', '/sprints', v)).id
+    } : undefined,
     onSubmit: (v) => {
+      if (BACKEND) {
+        if (!s) onDone?.(v.id)
+        return void toast.success(s ? 'Sprint saved' : 'Sprint created')
+      }
       const row = { ...(v as Omit<Sprint, 'id'>), end: v.end < v.start ? v.start : v.end }
       if (s) store.update('sprints', s.id, row)
       else onDone?.(store.add('sprints', row).id)
@@ -127,7 +145,7 @@ const changesIn = (before: Task, after: Pick<Task, 'title' | 'description' | 'pr
 export function openTaskForm(sprint: Sprint, t?: Task) {
   openForm({
     title: t ? 'Edit task' : `New task in ${sprint.name}`,
-    description: t ? 'The student is told in Messages what you changed.' : 'Choose more than one student to give each of them their own copy.',
+    description: t ? (BACKEND ? undefined : 'The student is told in Messages what you changed.') : 'Choose more than one student to give each of them their own copy.',
     submitLabel: t ? 'Save task' : 'Assign task',
     values: t ? { ...t, points: String(t.points) } : { due: sprint.end, priority: 'Medium', points: '3', sprintId: sprint.id },
     fields: [
@@ -140,7 +158,11 @@ export function openTaskForm(sprint: Sprint, t?: Task) {
       { name: 'points', label: 'Story points', type: 'select', options: POINTS, half: true },
       ...(t ? [{ name: 'sprintId', label: 'Sprint', type: 'select' as const, options: store.get().sprints.map((s) => ({ value: s.id, label: s.name })), half: true }] : []),
     ],
+    send: BACKEND ? ({ studentIds, ...v }) => (t
+      ? change('PUT', `/tasks/${t.id}`, { ...v, points: Number(v.points) })
+      : change('POST', '/tasks', { ...v, points: Number(v.points), sprintId: sprint.id, studentIds })) : undefined,
     onSubmit: ({ studentIds, ...v }) => {
+      if (BACKEND) return void toast.success(t ? 'Task saved' : `Assigned to ${plural(studentIds.length, 'student')}`)
       const row = { ...(v as Omit<Task, 'id'>), points: Number(v.points) }
       const tell = (id: string, studentId: string) => store.notify({ title: 'New task for you', body: `${row.title}. Due ${fmtDate(row.due)}.`, audience: studentId, link: `/tasks/${id}` })
       if (t) {
@@ -172,8 +194,13 @@ export function openCarryOverForm(from: Sprint, tasks: Task[]) {
   openForm({
     title: `Move ${plural(left.length, 'unfinished task')}`, submitLabel: 'Move tasks', values: { sprintId: others[0].id },
     fields: [{ name: 'sprintId', label: 'To sprint', type: 'select', options: others.map((s) => ({ value: s.id, label: s.name })) }],
+    send: BACKEND ? async ({ sprintId }) => {
+      const to = others.find((s) => s.id === sprintId)!
+      for (const t of left) await change('PUT', `/tasks/${t.id}`, { ...t, sprintId, due: t.due < to.start ? to.end : t.due })
+    } : undefined,
     onSubmit: ({ sprintId }) => {
       const to = others.find((s) => s.id === sprintId)!
+      if (BACKEND) return void toast.success(`Moved to ${to.name}`)
       left.forEach((t) => store.update('tasks', t.id, { sprintId, due: t.due < to.start ? to.end : t.due }))
       toast.success(`Moved to ${to.name}`)
     },

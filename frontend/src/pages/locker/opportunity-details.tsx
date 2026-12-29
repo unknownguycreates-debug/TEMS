@@ -1,21 +1,24 @@
-import { ExternalLink, FileSpreadsheet, Mail, Pencil, Trash2 } from 'lucide-react'
+import { ExternalLink, FileSpreadsheet, Pencil, Trash2 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Facts, PageHeader, Panel } from '@/components/common/blocks'
 import { DataTable } from '@/components/common/data-table'
 import { confirmAction } from '@/components/common/dialogs'
-import { openEmail } from '@/components/common/email-dialog'
 import { AttachedFiles } from '@/components/common/file-upload'
 import { Member } from '@/components/common/member'
 import { removeRecord } from '@/components/common/record-actions'
 import { StatusBadge } from '@/components/common/status-badge'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { BACKEND } from '@/lib/api'
 import { downloadApplicants } from '@/lib/applicants-excel'
+import { answersOf, documentsOf } from '@/lib/applications'
+import { act, useLiveRecords } from '@/lib/records'
 import { fmtDate, relativeDay } from '@/lib/dates'
 import { plural } from '@/lib/format'
 import { eligibilityOf, isEligible } from '@/lib/eligibility'
 import { APPLICANT_STATUSES, declineOpportunity, isOpen, openApplyForm, openOpportunityForm, recordOutsideApplication, setApplicantStatus, verifyOpportunity } from '@/lib/opportunities'
+import { cn } from '@/lib/utils'
 import { NotFound } from '@/pages/not-found'
 import { store, useCurrentUser, useDB, useStudentLookup } from '@/store/store'
 import type { Applicant, Opportunity, Student } from '@/types'
@@ -26,12 +29,12 @@ export default function OpportunityDetails() {
   const { student: me, manages } = useCurrentUser()
   const { name } = useStudentLookup()
   const navigate = useNavigate()
+  useLiveRecords()
   const o = db.opportunities.find((x) => x.id === id)
   const applied = o?.applicants.some((a) => a.studentId === me?.id)
   if (!o || !(manages || o.status === 'Verified' || applied || o.suggestedBy === me?.id)) return <NotFound what="opportunity" />
-  const eligible = db.students.filter((s) => isEligible(o, s))
   const close = () =>
-    confirmAction({ title: `Close "${o.title}"?`, body: 'Members can no longer apply. The applicant list stays.', confirmLabel: 'Close', onConfirm: () => (store.update('opportunities', o.id, { status: 'Closed' }), toast.success('Closed')) })
+    confirmAction({ title: `Close "${o.title}"?`, body: 'Members can no longer apply. The applicant list stays.', confirmLabel: 'Close', onConfirm: () => (BACKEND ? void act('PUT', `/opportunities/${o.id}/close`, 'Closed') : (store.update('opportunities', o.id, { status: 'Closed' }), toast.success('Closed'))) })
   return (
     <div className="grid grid-cols-1 gap-6">
       <PageHeader
@@ -43,7 +46,6 @@ export default function OpportunityDetails() {
             <>
               {o.status === 'To verify' && <><Button variant="outline" onClick={() => declineOpportunity(o)}>Decline</Button><Button onClick={() => verifyOpportunity(o)}>Verify</Button></>}
               {o.status === 'Verified' && <Button variant="outline" onClick={close}>Close</Button>}
-              {isOpen(o) && eligible.length > 0 && <Button variant="outline" onClick={() => openEmail({ to: eligible.map((s) => s.id), template: 'opportunity', recordId: o.id })}><Mail />Email eligible members</Button>}
               <Button variant="outline" size="icon" aria-label="Edit opportunity" onClick={() => openOpportunityForm({ opportunity: o })}><Pencil /></Button>
               <Button variant="outline" size="icon" aria-label="Delete opportunity" onClick={() => removeRecord('opportunities', o.id, o.title, () => navigate('/locker'))}><Trash2 /></Button>
             </>
@@ -59,7 +61,7 @@ export default function OpportunityDetails() {
         <div className="grid grid-cols-1 gap-6">
           {me && <Apply o={o} me={me} />}
           <Panel title="Details">
-            <Facts columns={1} items={[['Amount or benefit', o.amount || 'See the official page'], ['Last date to apply', o.deadline ? `${fmtDate(o.deadline)}, ${relativeDay(o.deadline).toLowerCase()}` : 'No fixed date'], ['Open to', eligibilityOf(o)], ['Documents', o.documents || 'None asked for'], ['Apply on', o.applyOn === 'Portal' ? 'This portal' : 'The official site'], ...(o.suggestedBy ? [['Suggested by', name(o.suggestedBy)] as [string, string]] : [])]} />
+            <Facts columns={1} items={[['Amount or benefit', o.amount || 'See the official page'], ['Last date to apply', o.deadline ? `${fmtDate(o.deadline)}, ${relativeDay(o.deadline).toLowerCase()}` : 'No fixed date'], ['Open to', eligibilityOf(o)], ['Documents', documentsOf(o)], ['Apply on', o.applyOn === 'Portal' ? 'This portal' : 'The official site'], ...(o.suggestedBy ? [['Suggested by', name(o.suggestedBy)] as [string, string]] : [])]} />
           </Panel>
         </div>
       </div>
@@ -75,7 +77,7 @@ function Apply({ o, me }: { o: Opportunity; me: Student }) {
     return (
       <Panel title="Your application" description={`Sent on ${fmtDate(mine.date)}`}>
         <StatusBadge status={mine.status} />
-        {mine.statement && <p className="mt-3 whitespace-pre-wrap">{mine.statement}</p>}
+        <Answers of={mine} className="mt-3" />
         <AttachedFiles files={mine.files} className="mt-3" />
       </Panel>
     )
@@ -86,12 +88,22 @@ function Apply({ o, me }: { o: Opportunity; me: Student }) {
           : o.applyOn === 'Portal' ? <Button className="w-full" onClick={() => openApplyForm(o, me.id)}>Apply now</Button>
             : (
               <div className="grid gap-2">
-                <p className="text-muted-foreground mb-1">Applications are taken on the official site.</p>
+                <p className="text-muted-foreground mb-1">Applications are taken on the official site. After you apply, record it here with your receipt or a screenshot.</p>
                 <Button asChild><a href={o.link} target="_blank" rel="noopener noreferrer"><ExternalLink />Apply on the official site</a></Button>
                 <Button variant="outline" onClick={() => recordOutsideApplication(o, me.id)}>I have applied</Button>
               </div>
             )}
     </Panel>
+  )
+}
+
+function Answers({ of, className }: { of: Applicant; className?: string }) {
+  const answers = answersOf(of)
+  if (!answers.length) return null
+  return (
+    <dl className={cn('grid gap-2', className)}>
+      {answers.map((a) => <div key={a.question}><dt className="text-muted-foreground text-[13px]">{a.question}</dt><dd className="break-words whitespace-pre-wrap">{a.answer}</dd></div>)}
+    </dl>
   )
 }
 
@@ -110,7 +122,7 @@ function Applicants({ o }: { o: Opportunity }) {
         columns={[
           { header: 'Student', cell: (a) => <Member id={a.studentId} />, sort: (a) => name(a.studentId) },
           { header: 'Applied', cell: (a) => <span className="whitespace-nowrap">{fmtDate(a.date)}</span>, sort: (a) => a.date },
-          { header: 'Statement', cell: (a) => <span className="block max-w-md whitespace-normal">{a.statement || 'Applied on the official site'}</span> },
+          { header: 'Answers', cell: (a) => (answersOf(a).length ? <Answers of={a} className="max-w-md whitespace-normal" /> : o.applyOn === 'Official site' ? 'Applied on the official site' : 'None') },
           { header: 'Documents', cell: (a) => (a.files.length ? <AttachedFiles files={a.files} className="max-w-60" /> : 'None') },
           {
             header: 'Status', sort: (a) => APPLICANT_STATUSES.indexOf(a.status),

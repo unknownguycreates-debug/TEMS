@@ -8,7 +8,7 @@ import { store } from '@/store/store'
 import type { Collection } from '@/types'
 
 /** Where the backend keeps a collection. The others are still in the browser. */
-const SERVER_PATH: Partial<Record<Collection, string>> = { achievements: 'achievements', activities: 'activities', academic: 'academic', funding: 'funding', events: 'events', eventReports: 'event-reports' }
+const SERVER_PATH: Partial<Record<Collection, string>> = { achievements: 'achievements', activities: 'activities', academic: 'academic', funding: 'funding', events: 'events', eventReports: 'event-reports', sessions: 'sessions', tasks: 'tasks', opportunities: 'opportunities', resources: 'resources' }
 const onServer = (collection: Collection) => BACKEND && collection in SERVER_PATH
 
 /** Delete with a confirmation and a toast, for any collection. */

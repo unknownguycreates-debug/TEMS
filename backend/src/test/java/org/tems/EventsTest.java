@@ -13,6 +13,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -25,7 +26,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.tems.service.FileStore;
 import tools.jackson.databind.JsonNode;
 
-/** Event dashboards, seen by the Faculty Advisor, the HOD, the event team, other students and someone who is not signed in. */
+/** Daily work: event dashboards, attendance sessions, sprints, tasks and the digital locker, seen by the Faculty Advisor, the HOD, the event team, other students and someone who is not signed in. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"tems.send-emails=false", "tems.files-dir=target/test-files"})
 @ActiveProfiles("local")
 class EventsTest {
@@ -128,7 +129,8 @@ class EventsTest {
         for (var s : List.of(proposer, helper)) {
             var seen = find(s.browser(), "/api/events", "activityId", activity);
             assertThat(seen.path("team")).hasSize(2);
-            assertThat(lastEmail(s.email())).contains("http://localhost:5173/events/" + seen.path("id").asString());
+            assertThat(jdbc.sql("select body from email_outbox where recipient = ? and subject = 'You are on an event team'").param(s.email()).query(String.class).single())
+                    .contains("http://localhost:5173/events/" + seen.path("id").asString());
         }
         assertThat(find(outsider.browser(), "/api/events", "activityId", activity)).isNull();
         assertThat(invitations(outsider)).isZero();
@@ -356,6 +358,395 @@ class EventsTest {
         assertThat(advisor.download("/api/files/" + bill)).isNotEmpty();
         assertThat(helper.browser().delete("/api/event-reports/" + report).status()).isEqualTo(403);
         assertThat(advisor.delete("/api/event-reports/" + report).status()).isEqualTo(204);
+    }
+
+    @Test
+    void takesSessionAttendanceWithACodeThatStudentsNeverReceive() {
+        var invited = student();
+        var other = student();
+        var advisor = advisor();
+        var body = Map.of("title", "Weekly meeting", "members", List.of(invited.id()));
+        assertThat(invited.browser().post("/api/sessions", body).status()).isEqualTo(403);
+        var started = advisor.post("/api/sessions", body);
+        assertThat(started.status()).as(started.body().toString()).isEqualTo(201);
+        String id = started.body().path("id").asString();
+        String path = "/api/sessions/" + id;
+        String code = find(advisor, "/api/sessions", "id", id).path("code").asString();
+        assertThat(code).hasSize(6);
+
+        assertThat(invited.browser().get("/api/sessions").body().toString()).contains(id).doesNotContain(code);
+        assertThat(other.browser().get("/api/sessions").body().toString()).doesNotContain(id);
+        assertThat(invited.browser().post(path + "/code", null).status()).isEqualTo(403);
+        assertThat(invited.browser().put(path + "/members/" + invited.id(), Map.of("status", "Present")).status()).isEqualTo(403);
+        assertThat(invited.browser().delete(path).status()).isEqualTo(403);
+        assertThat(other.browser().post("/api/attendance", Map.of("code", code, "collegeId", other.enrollment())).error()).contains("not on the list");
+
+        var marked = invited.browser().post("/api/attendance", Map.of("code", code.toLowerCase(), "collegeId", invited.enrollment()));
+        assertThat(marked.body().path("title").asString()).isEqualTo("Weekly meeting");
+        assertThat(find(advisor, "/api/sessions", "id", id).path("members").get(0).path("status").asString()).isEqualTo("Present");
+
+        assertThat(advisor.post(path + "/code", null).status()).isEqualTo(204);
+        String renewed = find(advisor, "/api/sessions", "id", id).path("code").asString();
+        assertThat(renewed).isNotEqualTo(code);
+        assertThat(invited.browser().post("/api/attendance", Map.of("code", code, "collegeId", invited.enrollment())).status()).isEqualTo(400);
+        assertThat(advisor.delete(path + "/code").status()).isEqualTo(204);
+        assertThat(invited.browser().post("/api/attendance", Map.of("code", renewed, "collegeId", invited.enrollment())).status()).isEqualTo(400);
+        assertThat(advisor.post(path + "/code", null).status()).as("already ended").isEqualTo(400);
+        assertThat(advisor.put(path + "/members/" + invited.id(), Map.of("status", "Absent")).status()).isEqualTo(204);
+        assertThat(advisor.delete(path).status()).isEqualTo(204);
+        assertThat(advisor.get("/api/sessions").body().toString()).doesNotContain(id);
+    }
+
+    @Test
+    void marksWhoeverDidNotAnswerAbsentAndExpectsEveryoneWhenNobodyIsChosen() {
+        var quiet = student();
+        var advisor = advisor();
+        String id = advisor.post("/api/sessions", Map.of("title", "General body", "members", List.of())).body().path("id").asString();
+        assertThat(advisor.delete("/api/sessions/" + id + "/code").status()).isEqualTo(204);
+        var seen = find(quiet.browser(), "/api/sessions", "id", id);
+        assertThat(seen.path("members").size()).as("only their own mark").isEqualTo(1);
+        assertThat(seen.path("members").get(0).path("status").asString()).isEqualTo("Absent");
+    }
+
+    private String sprint(Browser advisor) {
+        var made = advisor.post("/api/sprints", Map.of("name", "Sprint", "goal", "Get ready", "start", TODAY, "end", TODAY));
+        assertThat(made.status()).as(made.body().toString()).isEqualTo(201);
+        return made.body().path("id").asString();
+    }
+
+    private JsonNode assign(Browser advisor, String sprint, Student student) {
+        String title = "Task " + COUNT.incrementAndGet();
+        var made = advisor.post("/api/tasks", Map.of("sprintId", sprint, "studentIds", List.of(student.id()), "title", title,
+                "description", "Print the banner", "proofNeeded", "A photo", "due", TODAY, "priority", "High", "points", 3));
+        assertThat(made.status()).as(made.body().toString()).isEqualTo(204);
+        return find(advisor, "/api/tasks", "title", title);
+    }
+
+    @Test
+    void takesATaskFromAssignmentThroughProofToAccepted() {
+        var owner = student();
+        var other = student();
+        var advisor = advisor();
+        String id = assign(advisor, sprint(advisor), owner).path("id").asString();
+        String path = "/api/tasks/" + id;
+
+        assertThat(owner.browser().get("/api/tasks").body().toString()).contains(id);
+        assertThat(other.browser().get("/api/tasks").body().toString()).doesNotContain(id);
+        assertThat(other.browser().put(path + "/status", Map.of("status", "In progress")).status()).isEqualTo(404);
+        assertThat(owner.browser().put(path + "/status", Map.of("status", "Done")).status()).isEqualTo(400);
+        assertThat(owner.browser().put(path + "/status", Map.of("status", "In progress")).status()).isEqualTo(204);
+        assertThat(owner.browser().put(path + "/decision", Map.of("accepted", true, "remark", "")).status()).isEqualTo(403);
+        assertThat(advisor.put(path + "/decision", Map.of("accepted", true, "remark", "")).status()).as("no proof yet").isEqualTo(400);
+
+        assertThat(owner.browser().put(path + "/proof", Map.of("files", List.of(), "link", "", "note", "")).status()).isEqualTo(400);
+        assertThat(owner.browser().put(path + "/proof", Map.of("files", List.of(), "link", "javascript:alert(1)", "note", "")).status()).isEqualTo(400);
+        assertThat(advisor.put(path + "/proof", Map.of("files", List.of(), "link", "https://ieee.org", "note", "")).status()).isEqualTo(403);
+        String photo = owner.browser().file("banner.pdf", "%PDF-1.4 banner");
+        var proof = Map.of("files", List.of(photo), "link", "", "note", "Printed");
+        assertThat(other.browser().put(path + "/proof", proof).status()).isEqualTo(404);
+        assertThat(owner.browser().put(path + "/proof", proof).status()).isEqualTo(204);
+        assertThat(find(advisor, "/api/tasks", "id", id).path("status").asString()).isEqualTo("In review");
+        assertThat(advisor.download("/api/files/" + photo)).isNotEmpty();
+        assertThat(other.browser().download("/api/files/" + photo)).isEmpty();
+
+        assertThat(advisor.put(path + "/decision", Map.of("accepted", false, "remark", " ")).status()).isEqualTo(400);
+        assertThat(advisor.put(path + "/decision", Map.of("accepted", false, "remark", "Too dark")).status()).isEqualTo(204);
+        assertThat(find(owner.browser(), "/api/tasks", "id", id).path("remark").asString()).isEqualTo("Too dark");
+        assertThat(owner.browser().put(path + "/proof", proof).status()).isEqualTo(204);
+        assertThat(advisor.put(path + "/decision", Map.of("accepted", true, "remark", "")).status()).isEqualTo(204);
+        var done = find(owner.browser(), "/api/tasks", "id", id);
+        assertThat(done.path("status").asString()).isEqualTo("Done");
+        assertThat(done.path("doneOn").asString()).isEqualTo(TODAY);
+        assertThat(owner.browser().put(path + "/status", Map.of("status", "To do")).status()).isEqualTo(400);
+        assertThat(owner.browser().put(path + "/proof", proof).status()).isEqualTo(400);
+    }
+
+    @Test
+    void startsAReassignedTaskAfreshAndDeletesTasksWithTheirSprint() {
+        var first = student();
+        var second = student();
+        var advisor = advisor();
+        String sprint = sprint(advisor);
+        var task = assign(advisor, sprint, first);
+        String id = task.path("id").asString();
+        first.browser().put("/api/tasks/" + id + "/proof", Map.of("files", List.of(), "link", "https://ieee.org", "note", ""));
+
+        var change = new HashMap<String, Object>(Map.of("sprintId", sprint, "studentId", second.id(), "title", task.path("title").asString(),
+                "description", "Print it", "proofNeeded", "A photo", "due", TODAY, "priority", "Low", "points", 1));
+        assertThat(first.browser().put("/api/tasks/" + id, change).status()).isEqualTo(403);
+        assertThat(advisor.put("/api/tasks/" + id, change).status()).isEqualTo(204);
+        var moved = find(second.browser(), "/api/tasks", "id", id);
+        assertThat(moved.path("status").asString()).isEqualTo("To do");
+        assertThat(moved.path("proof").isNull()).isTrue();
+        assertThat(first.browser().get("/api/tasks").body().toString()).doesNotContain(id);
+
+        assertThat(second.browser().post("/api/sprints", Map.of("name", "Mine", "goal", "x", "start", TODAY, "end", TODAY)).status()).isEqualTo(403);
+        assertThat(second.browser().delete("/api/sprints/" + sprint).status()).isEqualTo(403);
+        assertThat(advisor.delete("/api/sprints/" + sprint).status()).isEqualTo(204);
+        assertThat(advisor.get("/api/tasks").body().toString()).doesNotContain(id);
+    }
+
+    private static Map<String, Object> opportunity(String title, String applyOn, int minYear, String documents) {
+        var body = new HashMap<String, Object>(Map.of("title", title, "provider", "IEEE", "type", "Grant", "description", "Money for a project",
+                "amount", "5000", "link", "https://ieee.org/grant", "applyOn", applyOn, "departments", List.of(), "minYear", minYear, "documents", documents));
+        body.put("deadline", null);
+        return body;
+    }
+
+    private static String offer(Browser by, Map<String, Object> body) {
+        var made = by.post("/api/opportunities", body);
+        assertThat(made.status()).as(made.body().toString()).isEqualTo(201);
+        return made.body().path("id").asString();
+    }
+
+    private static Map<String, Object> application(List<String> files, String... questionsAndAnswers) {
+        var answers = new java.util.ArrayList<Map<String, String>>();
+        for (int i = 0; i < questionsAndAnswers.length; i += 2) answers.add(Map.of("question", questionsAndAnswers[i], "answer", questionsAndAnswers[i + 1]));
+        return Map.of("answers", answers, "files", files);
+    }
+
+    private static Map<String, Object> grantApplication(String project, String... files) {
+        return application(List.of(files), "Project or activity the grant is for", project, "What you will spend the money on", "Sensors", "Amount you need (₹)", "5000");
+    }
+
+    private static final Map<String, Object> PUBLISH = Map.of("verified", true, "remark", "");
+
+    @Test
+    void publishesAnOpportunityOnlyOnceVerifiedAndKeepsApplicationsPrivate() {
+        var applicant = student();
+        var other = student();
+        var advisor = advisor();
+        String id = offer(advisor, opportunity("Project grant", "Portal", 1, "A plan"));
+        String path = "/api/opportunities/" + id;
+        String apply = path + "/applications";
+        assertThat(applicant.browser().get("/api/opportunities").body().toString()).doesNotContain(id);
+        assertThat(applicant.browser().post(apply, grantApplication("Robot")).status()).isEqualTo(400);
+        assertThat(applicant.browser().put(path + "/decision", Map.of("verified", true, "remark", "")).status()).isEqualTo(403);
+        assertThat(advisor.put(path + "/decision", Map.of("verified", true, "remark", "")).status()).isEqualTo(204);
+        assertThat(applicant.browser().get("/api/opportunities").body().toString()).contains(id);
+
+        assertThat(applicant.browser().post(apply, grantApplication("Robot")).error()).isEqualTo("Attach at least one file: A plan");
+        String plan = applicant.browser().file("plan.pdf", "%PDF-1.4 plan");
+        assertThat(other.browser().post(apply, grantApplication("Mine", plan)).status()).as("not their file").isEqualTo(400);
+        assertThat(applicant.browser().post(apply, grantApplication(" Robot ", plan)).status()).isEqualTo(204);
+        assertThat(applicant.browser().post(apply, grantApplication("Again", plan)).error()).contains("already applied");
+        assertThat(advisor.post(apply, grantApplication("x")).status()).isEqualTo(403);
+
+        assertThat(find(other.browser(), "/api/opportunities", "id", id).path("applicants").size()).isZero();
+        var sent = find(advisor, "/api/opportunities", "id", id).path("applicants").get(0);
+        assertThat(sent.path("answers").get(0).path("question").asString()).isEqualTo("Project or activity the grant is for");
+        assertThat(sent.path("answers").get(0).path("answer").asString()).isEqualTo("Robot");
+        assertThat(sent.path("files").get(0).path("id").asString()).isEqualTo(plan);
+        assertThat(advisor.download("/api/files/" + plan)).isNotEmpty();
+        assertThat(other.browser().download("/api/files/" + plan)).isEmpty();
+        assertThat(applicant.browser().put(apply + "/" + applicant.id(), Map.of("status", "Selected")).status()).isEqualTo(403);
+        assertThat(advisor.put(apply + "/" + applicant.id(), Map.of("status", "Selected")).status()).isEqualTo(204);
+
+        assertThat(advisor.put(path + "/close", null).status()).isEqualTo(204);
+        assertThat(find(applicant.browser(), "/api/opportunities", "id", id).path("applicants").get(0).path("status").asString()).isEqualTo("Selected");
+        assertThat(other.browser().get("/api/opportunities").body().toString()).doesNotContain(id);
+        assertThat(applicant.browser().delete(path).status()).isEqualTo(403);
+        assertThat(advisor.delete(path).status()).isEqualTo(204);
+    }
+
+    @Test
+    void keepsSuggestionsWithTheirAuthorAndChecksWhoMayApply() {
+        var author = student();
+        var other = student();
+        var advisor = advisor();
+        String id = offer(author.browser(), opportunity("Senior prize", "Official site", 4, ""));
+        assertThat(author.browser().get("/api/opportunities").body().toString()).contains(id);
+        assertThat(other.browser().get("/api/opportunities").body().toString()).doesNotContain(id);
+        assertThat(advisor.put("/api/opportunities/" + id + "/decision", Map.of("verified", false, "remark", "")).status()).isEqualTo(400);
+        assertThat(advisor.put("/api/opportunities/" + id + "/decision", Map.of("verified", true, "remark", "")).status()).isEqualTo(204);
+        assertThat(other.browser().post("/api/opportunities/" + id + "/applications", application(List.of())).status())
+                .as("first year, open to fourth").isEqualTo(403);
+        var bad = opportunity("Bad link", "Portal", 1, "");
+        bad.put("link", "javascript:alert(1)");
+        assertThat(advisor.post("/api/opportunities", bad).status()).isEqualTo(400);
+    }
+
+    @Test
+    void asksEveryTypeItsOwnQuestionsAndAlwaysForADocument() {
+        var applicant = student();
+        var advisor = advisor();
+        var forms = Map.of(
+                "Grant", List.of("Project or activity the grant is for", "What you will spend the money on", "Amount you need (₹)"),
+                "Scholarship", List.of("Latest CGPA or percentage", "Achievements that support your application", "Other scholarships you receive now"),
+                "Travel grant", List.of("Event you want to attend", "Its dates and place", "Your part in it", "Travel and registration cost (₹)"),
+                "Competition", List.of("Team name and members", "Your idea in short"),
+                "Call for papers", List.of("Paper title", "Authors", "Abstract"));
+        forms.forEach((type, questions) -> {
+            var body = opportunity("A " + type, "Portal", 1, "");
+            body.put("type", type);
+            String id = offer(advisor, body);
+            advisor.put("/api/opportunities/" + id + "/decision", PUBLISH);
+            String apply = "/api/opportunities/" + id + "/applications";
+            String[] full = questions.stream().flatMap(q -> Stream.of(q, "Something")).toArray(String[]::new);
+            String[] blank = full.clone();
+            blank[blank.length - 1] = "  ";
+            String file = applicant.browser().file("paper.pdf", "%PDF-1.4 " + type);
+            assertThat(applicant.browser().post(apply, application(List.of(file))).error()).as(type).contains("questions have changed");
+            assertThat(applicant.browser().post(apply, application(List.of(file), blank)).error()).as(type).isEqualTo("Answer this question: " + questions.getLast());
+            assertThat(applicant.browser().post(apply, application(List.of(), full)).error()).as(type).startsWith("Attach at least one file: ");
+            assertThat(applicant.browser().post(apply, application(List.of(file), full)).status()).as(type).isEqualTo(204);
+        });
+    }
+
+    @Test
+    void needsProofOfAnApplicationOnTheOfficialSite() {
+        var applicant = student();
+        var other = student();
+        var advisor = advisor();
+        String id = offer(advisor, opportunity("Outside grant", "Official site", 1, ""));
+        advisor.put("/api/opportunities/" + id + "/decision", PUBLISH);
+        String apply = "/api/opportunities/" + id + "/applications";
+        assertThat(applicant.browser().post(apply, application(List.of(), "Application number", "A-17")).error()).isEqualTo("Attach at least one file: Receipt or screenshot of your application");
+        String receipt = applicant.browser().file("receipt.pdf", "%PDF-1.4 receipt");
+        assertThat(applicant.browser().post(apply, application(List.of(receipt), "Application number", "A-17")).status()).isEqualTo(204);
+        String mine = other.browser().file("mine.pdf", "%PDF-1.4 mine");
+        assertThat(other.browser().post(apply, application(List.of(mine))).status()).as("the number is optional").isEqualTo(204);
+
+        assertThat(find(advisor, "/api/opportunities", "id", id).path("applicants").size()).isEqualTo(2);
+        var seen = find(applicant.browser(), "/api/opportunities", "id", id).path("applicants");
+        assertThat(seen.size()).as("only their own").isEqualTo(1);
+        assertThat(seen.get(0).path("answers").get(0).path("answer").asString()).isEqualTo("A-17");
+        assertThat(advisor.download("/api/files/" + receipt)).isNotEmpty();
+        assertThat(applicant.browser().download("/api/files/" + receipt)).isNotEmpty();
+        assertThat(other.browser().download("/api/files/" + receipt)).isEmpty();
+        assertThat(new Browser(port).download("/api/files/" + receipt)).isEmpty();
+    }
+
+    @Test
+    void keepsTheStatementOfAnEarlierApplicationReadable() {
+        var applicant = student();
+        var advisor = advisor();
+        String id = offer(advisor, opportunity("Older grant", "Portal", 1, ""));
+        advisor.put("/api/opportunities/" + id + "/decision", PUBLISH);
+        jdbc.sql("insert into applications (id, opportunity_id, student_id, date, statement) values (gen_random_uuid(), ?::uuid, ?::uuid, current_date, 'Sent before')").params(id, applicant.id()).update();
+        var seen = find(applicant.browser(), "/api/opportunities", "id", id).path("applicants").get(0);
+        assertThat(seen.path("statement").asString()).isEqualTo("Sent before");
+        assertThat(seen.path("answers").size()).isZero();
+    }
+
+    private long messagesAbout(Browser who, String opportunity) {
+        return StreamSupport.stream(who.get("/api/messages").body().spliterator(), false).filter(m -> m.path("link").path("to").asString("").equals("/locker/" + opportunity)).count();
+    }
+
+    @Test
+    void emailsAndMessagesEveryStudentOnceWhenAnOpportunityIsPublished() {
+        var suggester = student();
+        var first = student();
+        var off = student();
+        var advisor = advisor();
+        advisor.put("/api/students/" + off.id() + "/active", Map.of("active", false));
+        String title = "Senior grant " + COUNT.incrementAndGet();
+        String subject = "New opportunity: " + title;
+        var body = opportunity(title, "Portal", 4, "");
+        body.put("deadline", "2099-03-05");
+        String id = offer(suggester.browser(), body);
+        String path = "/api/opportunities/" + id;
+        assertThat(emails(first.email(), subject)).as("only suggested").isZero();
+        assertThat(first.browser().put(path + "/decision", PUBLISH).status()).isEqualTo(403);
+
+        assertThat(signedIn("hod@tems.local", PASSWORD).put(path + "/decision", PUBLISH).status()).isEqualTo(204);
+        for (var s : List.of(suggester, first)) { // Both are in year 1, and it is open to year 4.
+            assertThat(emails(s.email(), subject)).isEqualTo(1);
+            assertThat(messagesAbout(s.browser(), id)).isEqualTo(1);
+            assertThat(s.browser().get("/api/notifications").body().toString()).as("the message is the one entry under the bell").doesNotContain(title);
+        }
+        assertThat(lastEmail(first.email())).contains(title + " from IEEE", "5 March 2099", "year 4 and above", "/locker/" + id);
+        assertThat(emails(off.email(), subject)).as("login off").isZero();
+        assertThat(jdbc.sql("select count(*) from messages where student_id = ?::uuid").param(off.id()).query(Integer.class).single()).isZero();
+
+        assertThat(advisor.put(path + "/decision", PUBLISH).status()).as("already published").isEqualTo(400);
+        body.put("amount", "9000");
+        assertThat(advisor.put(path, body).status()).isEqualTo(204);
+        assertThat(advisor.put(path + "/close", null).status()).isEqualTo(204);
+        assertThat(advisor.put(path + "/decision", PUBLISH).status()).isEqualTo(400);
+        assertThat(emails(first.email(), subject)).isEqualTo(1);
+        assertThat(messagesAbout(first.browser(), id)).isEqualTo(1);
+
+        var message = first.browser().get("/api/messages").body().get(0);
+        assertThat(message.path("from").asString()).isEqualTo("faculty");
+        assertThat(message.path("studentId").asString()).as("only their own conversation").isEqualTo(first.id());
+        assertThat(message.path("read").asBoolean()).isFalse();
+        assertThat(messagesAbout(advisor, id)).isGreaterThanOrEqualTo(2);
+        assertThat(suggester.browser().put("/api/messages/" + first.id() + "/read", null).status()).as("not theirs").isEqualTo(404);
+        assertThat(advisor.put("/api/messages/" + first.id() + "/read", null).status()).isEqualTo(204);
+        assertThat(first.browser().get("/api/messages").body().get(0).path("read").asBoolean()).as("the advisor reads only what the student wrote").isFalse();
+        assertThat(first.browser().put("/api/messages/" + first.id() + "/read", null).status()).isEqualTo(204);
+        assertThat(first.browser().get("/api/messages").body().get(0).path("read").asBoolean()).isTrue();
+        assertThat(new Browser(port).get("/api/messages").status()).isEqualTo(401);
+    }
+
+    @Test
+    void tellsNobodyAboutADeclinedOrPastOpportunity() {
+        var reader = student();
+        var advisor = advisor();
+        String declined = offer(advisor, opportunity("Not suitable", "Portal", 1, ""));
+        assertThat(advisor.put("/api/opportunities/" + declined + "/decision", Map.of("verified", false, "remark", "Not for students")).status()).isEqualTo(204);
+        var old = opportunity("Long gone", "Portal", 1, "");
+        old.put("deadline", "2020-01-01");
+        String past = offer(advisor, old);
+        assertThat(advisor.put("/api/opportunities/" + past + "/decision", PUBLISH).status()).isEqualTo(204);
+        assertThat(messagesAbout(reader.browser(), declined) + messagesAbout(reader.browser(), past)).isZero();
+        assertThat(emails(reader.email(), "New opportunity: Long gone")).isZero();
+    }
+
+    @Test
+    void sharesResourcesWithEveryMember() {
+        var reader = student();
+        var advisor = advisor();
+        String file = advisor.file("guide.pdf", "%PDF-1.4 guide");
+        var body = Map.of("title", "Report template " + COUNT.incrementAndGet(), "category", "Template", "description", "For event reports", "link", "", "files", List.of(file));
+        assertThat(reader.browser().post("/api/resources", body).status()).isEqualTo(403);
+        assertThat(advisor.post("/api/resources", body).status()).isEqualTo(204);
+        String id = find(reader.browser(), "/api/resources", "title", (String) body.get("title")).path("id").asString();
+        assertThat(reader.browser().download("/api/files/" + file)).isNotEmpty();
+        assertThat(reader.browser().delete("/api/resources/" + id).status()).isEqualTo(403);
+        assertThat(advisor.delete("/api/resources/" + id).status()).isEqualTo(204);
+    }
+
+    private int emails(String to, String subject) {
+        return jdbc.sql("select count(*) from email_outbox where recipient = ? and subject = ?").params(to, subject).query(Integer.class).single();
+    }
+
+    @Test
+    void tellsEveryStudentAboutANewResourceAndAnApprovedActivity() {
+        var first = student();
+        var second = student();
+        var off = student();
+        var advisor = advisor();
+        advisor.put("/api/students/" + off.id() + "/active", Map.of("active", false));
+        String title = "Exam guide " + COUNT.incrementAndGet();
+        var body = Map.of("title", title, "category", "Guide", "description", "Read before May", "link", "https://ieee.org", "files", List.of());
+        assertThat(advisor.post("/api/resources", body).status()).isEqualTo(204);
+
+        String heading = "New in the Digital Locker: " + title;
+        for (var s : List.of(first, second)) {
+            assertThat(emails(s.email(), heading)).isEqualTo(1);
+            var told = find(s.browser(), "/api/notifications", "title", heading);
+            assertThat(told.path("link").asString()).isEqualTo("/locker/resources");
+            assertThat(told.path("readBy").size()).isZero();
+        }
+        assertThat(emails(off.email(), heading)).as("login off").isZero();
+        assertThat(advisor.get("/api/notifications").body().toString()).doesNotContain(title);
+
+        String note = find(first.browser(), "/api/notifications", "title", heading).path("id").asString();
+        assertThat(second.browser().put("/api/notifications/" + note + "/read", null).status()).as("not theirs").isEqualTo(404);
+        assertThat(first.browser().put("/api/notifications/" + note + "/read", null).status()).isEqualTo(204);
+        assertThat(find(first.browser(), "/api/notifications", "id", note).path("readBy").size()).isEqualTo(1);
+
+        String name = "Open day " + COUNT.incrementAndGet();
+        var activity = Map.of("title", name, "category", "Workshop", "description", "All welcome", "date", TODAY, "time", "10:00", "venue", "", "seats", 30, "conductedBy", List.of());
+        var proposed = first.browser().post("/api/activities", activity);
+        assertThat(proposed.status()).as(proposed.body().toString()).isEqualTo(201);
+        String opened = "Registration is open: " + name;
+        assertThat(emails(second.email(), opened)).as("only proposed").isZero();
+        advisor.put("/api/activities/" + proposed.body().path("id").asString() + "/decision", Map.of("approved", true, "remark", ""));
+        assertThat(emails(second.email(), opened)).isEqualTo(1);
+        assertThat(find(second.browser(), "/api/notifications", "title", opened)).isNotNull();
     }
 
     @Test

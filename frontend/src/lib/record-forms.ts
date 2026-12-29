@@ -148,7 +148,6 @@ export function openActivityForm({ activity, proposedBy = '', onDone }: { activi
         if (activity) return void toast.success(resubmit ? 'Sent for approval again' : 'Activity saved')
         toast.success(approved ? 'Activity added' : 'Sent for approval')
         onDone?.(v.id)
-        if (approved) emailEvent(v.id)
         return
       }
       if (activity) {
