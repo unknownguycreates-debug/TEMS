@@ -17,6 +17,8 @@ export async function api<T = void>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', p
   const form = body instanceof FormData
   let response: Response
   try {
+    // Signing out removes the token that every change needs. Any read brings a new one.
+    if (method !== 'GET' && !cookie('XSRF-TOKEN')) await fetch('/api/auth/me')
     response = await fetch(`/api${path}`, {
       method,
       headers: { ...(!form && { 'Content-Type': 'application/json' }), 'X-XSRF-TOKEN': decodeURIComponent(cookie('XSRF-TOKEN')) },
