@@ -1,8 +1,237 @@
 # IEEE Student Branch Management Portal
 
-Plan. Execute. Track. Grow. A frontend prototype for a student branch, with sample data. It is not an official IEEE product.
+Plan. Execute. Track. Grow. A portal for a student branch: members, activities, event dashboards, attendance, achievements, funding and the academic calendar. It is not an official IEEE product.
 
-## Run it
+There are two ways to open it:
+
+- **[The full portal](#set-up-the-full-portal)** has real logins, a database and a test inbox, all on your own laptop. Use this one for testing.
+- **[The demo](#open-the-demo-only)** has sample data in the browser and needs no setup beyond Node.js.
+
+To test it as a user, set up the full portal, then follow [the test flows](#test-it-as-a-user).
+
+## Set up the full portal
+
+Follow the steps for your laptop. Four things run at the same time: the database, a test inbox, the backend and the website. The first setup takes about 20 to 30 minutes, mostly downloads.
+
+### Mac
+
+1. Install [Homebrew](https://brew.sh) if you don't have it. Then open Terminal and run this once:
+
+   ```bash
+   brew install git node openjdk@21 postgresql@18 mailpit
+   brew services start postgresql@18
+   "$(brew --prefix postgresql@18)/bin/psql" postgres -c "CREATE USER tems WITH PASSWORD 'tems-local'"
+   "$(brew --prefix postgresql@18)/bin/createdb" -O tems tems
+   ```
+
+2. Download the code:
+
+   ```bash
+   git clone https://github.com/unknownguycreates-debug/TEMS.git
+   cd TEMS
+   ```
+
+3. Start the test inbox and leave this window open:
+
+   ```bash
+   mailpit --listen 127.0.0.1:8025 --smtp 127.0.0.1:1025
+   ```
+
+4. Open a **second** Terminal window in the `TEMS` folder and start the backend. It is ready when a line says `Started TemsApplication`. Leave it open.
+
+   ```bash
+   cd backend
+   export JAVA_HOME="$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home"
+   ./mvnw spring-boot:run
+   ```
+
+5. Open a **third** Terminal window in the `TEMS` folder and start the website. Leave it open.
+
+   ```bash
+   cd frontend
+   npm install
+   npm run dev:backend
+   ```
+
+6. Open http://localhost:5173 and go to [Test it as a user](#test-it-as-a-user).
+
+### Windows
+
+Use **Command Prompt**, not PowerShell. Search for `cmd` in the Start menu.
+
+1. Install the tools:
+
+   ```bat
+   winget install -e --id Git.Git
+   winget install -e --id OpenJS.NodeJS.LTS
+   winget install -e --id EclipseAdoptium.Temurin.21.JDK
+   winget install -e --id axllent.mailpit
+   ```
+
+2. Install PostgreSQL 18 with the [installer from postgresql.org](https://www.postgresql.org/download/windows/). Keep port `5432`, and remember the password you choose. You can skip Stack Builder at the end.
+
+3. Close Command Prompt and open it again, so it finds the new tools. Then make the database. It asks for the PostgreSQL password each time.
+
+   ```bat
+   "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -c "CREATE USER tems WITH PASSWORD 'tems-local'"
+   "C:\Program Files\PostgreSQL\18\bin\createdb.exe" -U postgres -O tems tems
+   ```
+
+4. Download the code:
+
+   ```bat
+   git clone https://github.com/unknownguycreates-debug/TEMS.git
+   cd TEMS
+   ```
+
+5. Start the test inbox and leave this window open:
+
+   ```bat
+   mailpit --listen 127.0.0.1:8025 --smtp 127.0.0.1:1025
+   ```
+
+6. Open a **second** Command Prompt in the `TEMS` folder and start the backend. It is ready when a line says `Started TemsApplication`. Leave it open.
+
+   ```bat
+   cd backend
+   mvnw.cmd spring-boot:run
+   ```
+
+7. Open a **third** Command Prompt in the `TEMS` folder and start the website. Leave it open.
+
+   ```bat
+   cd frontend
+   npm install
+   npm run dev:backend
+   ```
+
+8. Open http://localhost:5173 and go to [Test it as a user](#test-it-as-a-user).
+
+### Next time
+
+PostgreSQL keeps running by itself. Start the other three again: the test inbox, the backend and the website. Stop each one with Ctrl+C.
+
+To get the newest version, stop the backend and the website, run `git pull` in the `TEMS` folder, then start both again. Run `npm install` in `frontend` before starting the website.
+
+### If something does not work
+
+| What you see | What to do |
+| --- | --- |
+| The page says the portal is not answering, or the website window shows `ECONNREFUSED` | The backend is not running yet. Wait for `Started TemsApplication`, then refresh |
+| The sign-in page asks who you are and has no password | You started the demo. Stop it and run `npm run dev:backend` |
+| `Connection to localhost:5432 refused` | PostgreSQL is not running. On a Mac run `brew services start postgresql@18`. On Windows start it in the Services app |
+| `password authentication failed for user "tems"` | Another PostgreSQL may be using port 5432, or the database step was skipped. Run that step again |
+| `Port 8090 was already in use` or `Port 5173 is already in use` | An older window is still running the backend or the website. Stop it with Ctrl+C |
+| `release version 21 not supported` | An older Java is being used. On a Mac run the `export JAVA_HOME` line again. On Windows run `java -version`: it must say 21 or newer |
+| No email arrives | Check that the test inbox is running, then open http://localhost:8025 |
+
+To start again with an empty database, see [backend/README.md](backend/README.md#start-with-a-clean-database).
+
+## Test it as a user
+
+### Before you start
+
+- **Website:** http://localhost:5173
+- **Test inbox:** http://localhost:8025. Every email from the portal lands here, so nothing reaches a real person. You can use any made-up address.
+- **Logins:** the sign-in page has a button for each sample login. It fills in the login and password, then you press **Sign in**.
+
+| Login | Who | Password |
+| --- | --- | --- |
+| `advisor@tems.local` | Faculty Advisor | `tems-local-123` |
+| `hod@tems.local` | Head of Department | `tems-local-123` |
+| `ishita@tems.local` or `TEMS001` | Student | `tems-local-123` |
+| `aarav@tems.local` or `TEMS002` | Student | `tems-local-123` |
+
+**Use a separate browser for each person.** One browser holds one login. For example, use Chrome for the advisor, a Chrome incognito window for Ishita, and Edge, Firefox or Safari for Aarav. If a change does not show for someone else, refresh their page.
+
+Do the flows in order, because later ones use records from earlier ones.
+
+### Flow 1: Add a new member
+
+1. **Advisor:** open **Member Profiles**, press **Add member** and fill in the form. Use the college ID `TEMS003` and the email `riya@tems.local`.
+2. Open the test inbox. An invite for that email is there.
+3. Open its link in another browser, set a password of at least 10 characters, and sign in with it.
+
+**It works if** the new member reaches their dashboard. Opening the same link again must be refused.
+
+### Flow 2: Edit a profile and give a position
+
+1. **Ishita:** open **My Profile** and press **Edit my details**. Add a phone number and save. Then press **Add photo** and choose a picture.
+2. **Advisor:** open **Member Profiles**, choose Ishita and press **Change position**. Choose Secretary and save.
+3. **Aarav:** open Ishita's profile.
+
+**It works if** Aarav sees the phone number, photo and position, but not Ishita's college ID.
+
+### Flow 3: Verify an achievement
+
+1. **Ishita:** open **Achievements**, press **Add achievement**, attach any file as evidence and submit it.
+2. **Advisor:** open **Achievements** and press **Verify**. You can also press **Send back** and write what is missing.
+
+**It works if** Ishita sees it as Verified.
+
+### Flow 4: Propose and approve an activity
+
+1. **Ishita:** open **Activities** and press **Propose activity**. Set the date to **today**, because flow 6 needs it.
+2. **Advisor:** open the activity and press **Send back**. Write what should change.
+3. **Ishita:** press **Edit and resubmit**, change something and send it again.
+4. **Advisor:** press **Approve activity**. Keep **Create an event dashboard** on and Ishita ticked, but not Aarav. Then confirm. An email draft opens, which you can close.
+5. **Ishita and Aarav:** open the activity and press **Register**.
+
+**It works if** Ishita sees the advisor's reason in step 3, both can register, and the test inbox has an email telling Ishita about the event team.
+
+### Flow 5: Work on the event dashboard
+
+1. **Ishita:** open **Event Dashboards**. The new event is there.
+2. **Aarav:** open **Event Dashboards**. It must not be there, because Aarav is not on the team.
+3. **Advisor:** open the event dashboard, then **Tasks**, press **Add task** and give it to Ishita.
+4. **Ishita:** open **Tasks** in the main menu. The event task is there too. Open it and change its status to In progress.
+5. **Ishita:** in **Updates and files**, write an update, press **Post update** and add a file.
+
+**It works if** the advisor sees the new status, the update and the file. Ishita must not be able to add, edit or delete a task.
+
+### Flow 6: Take attendance and close the event
+
+1. **Advisor:** on the event dashboard, open **Attendance** and press **Start attendance**. A code appears.
+2. **Aarav:** open **Attendance** in the main menu, press **Mark attendance** and enter the code.
+3. **Advisor:** go to **Overview**, press **Close event** and confirm. The report opens. Try its PDF and CSV downloads.
+4. **Aarav:** open the activity. Press **Download certificate**, then **Give feedback**.
+
+**It works if** Aarav is present and Ishita, who did not enter the code, is absent in the report. Ishita can no longer open the dashboard.
+
+### Flow 7: Post funding and a calendar date
+
+1. **Head of Department:** open **Funding**, press **Add funding** and include a link to apply.
+2. **Advisor:** open **Academic Calendar** and add a date. An email draft opens, which you can close.
+3. **Aarav:** open **Funding** and **Academic Calendar**.
+
+**It works if** Aarav sees both, and **Apply on the official site** opens the link. Aarav must not see any money received or spent.
+
+### Flow 8: Passwords and access
+
+1. **Ishita:** sign out and press **Forgot password?**. Open the link in the test inbox and set a new password.
+2. **Advisor:** open the member you added in flow 1 and press **Switch login off**.
+3. Try to sign in as that member. Then switch the login on and try again.
+
+**It works if** Ishita can sign in only with the new password, and the switched-off member cannot sign in until the login is on again.
+
+### Things that are not shared between people yet
+
+These pages open, but they save only in the browser you use. Another person will not see what you add. This is expected, so please don't report it:
+
+- Messages, reminders and notifications
+- Sprints and normal tasks (event tasks are shared)
+- Attendance sessions that are not for an event
+- Digital Locker
+
+### Report a problem
+
+Send these to Shubh:
+
+- The flow and step, and who you were signed in as
+- What you expected and what happened
+- A screenshot, and the last lines of the backend window if there was an error
+
+## Open the demo only
 
 Needs Node.js 20.19 or newer.
 
@@ -14,7 +243,7 @@ npm run dev
 
 Open the address it prints, usually http://localhost:5173. `npm run build` makes a production build, `npm run preview` serves it, and `npm run typecheck` checks the types.
 
-To run it with real logins and a database on your own computer, see [backend/README.md](backend/README.md).
+The rest of this page describes the demo.
 
 ## Demo users
 
