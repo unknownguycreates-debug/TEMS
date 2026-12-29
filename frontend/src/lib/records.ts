@@ -3,17 +3,17 @@ import { toast } from 'sonner'
 import { api, ApiError, BACKEND, messageOf } from '@/lib/api'
 import { isServerFile, readFile } from '@/lib/files'
 import { setRecords, signOut, store } from '@/store/store'
-import type { AcademicDate, Achievement, Activity, Answer, AttendanceSession, EventDashboard, EventReport, FileRef, Funding, Message, Notification, Opportunity, Resource, Sprint, Task } from '@/types'
+import type { AcademicDate, Achievement, Activity, Answer, AttendanceSession, EventDashboard, EventReport, FileRef, Funding, Message, Notification, Opportunity, Reminder, Resource, Sprint, Task } from '@/types'
 
-/** Achievements, activities, the calendar, funding, event dashboards, attendance, sprints, tasks and the digital locker that live in the backend. */
+/** Achievements, activities, the calendar, funding, event dashboards, attendance, sprints, tasks, the digital locker, chats and reminders that live in the backend. */
 
 export async function loadRecords() {
-  const [achievements, activities, academic, funding, events, eventReports, sessions, sprints, tasks, opportunities, resources, notifications, messages] = await Promise.all([
+  const [achievements, activities, academic, funding, events, eventReports, sessions, sprints, tasks, opportunities, resources, notifications, messages, reminders, readMarks] = await Promise.all([
     api<Achievement[]>('GET', '/achievements'), api<Activity[]>('GET', '/activities'), api<AcademicDate[]>('GET', '/academic'), api<Funding[]>('GET', '/funding'),
     api<EventDashboard[]>('GET', '/events'), api<EventReport[]>('GET', '/event-reports'), api<AttendanceSession[]>('GET', '/sessions'), api<Sprint[]>('GET', '/sprints'), api<Task[]>('GET', '/tasks'), api<Opportunity[]>('GET', '/opportunities'), api<Resource[]>('GET', '/resources'), api<Notification[]>('GET', '/notifications'),
-    api<Message[]>('GET', '/messages'),
+    api<Message[]>('GET', '/messages'), api<Reminder[]>('GET', '/reminders'), api<string[]>('GET', '/read-marks'),
   ])
-  setRecords({ achievements, activities, academic, funding, events, eventReports, sessions, sprints, tasks, opportunities, resources, notifications, messages })
+  setRecords({ achievements, activities, academic, funding, events, eventReports, sessions, sprints, tasks, opportunities, resources, notifications, messages, reminders }, readMarks)
 }
 
 /** For pages people work on together: what the others change shows up without a refresh. */
@@ -24,19 +24,20 @@ export const useLiveRecords = () =>
     return () => clearInterval(timer)
   }, [])
 
-/** Keeps the bell up to date. When something new has arrived, the records it points to are fetched too. */
-export const useLiveNotifications = () =>
+/** Keeps the bell and the chats up to date. When something new has arrived, the records it points to are fetched too. */
+export const useLiveNotifications = (every = 15_000) =>
   useEffect(() => {
     if (!BACKEND) return
     const check = async () => {
       const [notifications, messages] = await Promise.all([api<Notification[]>('GET', '/notifications'), api<Message[]>('GET', '/messages')])
-      const { notifications: shown, messages: read } = store.get()
-      const seen = new Set([...shown, ...read].map((x) => x.id))
-      if ([...notifications, ...messages].some((x) => !seen.has(x.id))) await loadRecords()
+      const { notifications: shown, messages: known } = store.get()
+      const seen = new Set(shown.map((n) => n.id))
+      const read = new Map(known.map((m) => [m.id, m.read]))
+      if (notifications.some((n) => !seen.has(n.id)) || messages.some((m) => read.get(m.id) !== m.read)) await loadRecords()
     }
-    const timer = setInterval(() => document.hidden || check().catch(() => undefined), 15_000)
+    const timer = setInterval(() => document.hidden || check().catch(() => undefined), every)
     return () => clearInterval(timer)
-  }, [])
+  }, [every])
 
 /** Sends a change, then fetches the records again. When the login has ended, the sign-in page opens. */
 export async function change<T = void>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) {
@@ -84,6 +85,10 @@ export async function saveApplication(opportunityId: string, answers: Answer[], 
 
 export async function saveResource(v: Record<string, unknown>, id?: string) {
   await change(id ? 'PUT' : 'POST', id ? `/resources/${id}` : '/resources', { ...v, files: await upload(v.files as FileRef[]) })
+}
+
+export async function sendMessage(studentId: string, body: string, files: FileRef[], link: Message['link']) {
+  await change('POST', `/messages/${studentId}`, { body, files: await upload(files), link })
 }
 
 /** Returns the id of the activity. */

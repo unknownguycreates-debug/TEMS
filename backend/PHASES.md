@@ -75,17 +75,17 @@ A phase is finished when its tests pass, its screens work in a browser for each 
 
 ## Phase 4: Chat and emails
 
-**Tables:** `messages`, `notifications`, `reminders`, `read_marks`.
+**Tables:** `messages`, `message_files`, `notifications`, `reminders`, `read_marks`.
 
-- [ ] Private chat between the Faculty Advisor and each student, with files up to 10 MB
-- [ ] Notifications inside the portal
-- [ ] Reminders, emailed as soon as they are posted
+- [x] Private chat between the Faculty Advisor and each student, with files up to 10 MB
+- [x] Notifications inside the portal
+- [x] Reminders, emailed as soon as they are posted
 - [x] A notification and an email to every student, sent at once, when an activity opens for registration or a locker resource is published
 - [x] A message in the portal and an email to every student, sent at once, when an opportunity is published
-- [ ] Calendar date emails, sent after the Faculty Advisor checks the draft
-- [ ] Automatic emails at 8 AM: a task due tomorrow, an overdue task (then every 3 days), and a registered activity tomorrow
-- [ ] A daily limit of 450 emails, with password emails first
-- [ ] A list of emails that could not be sent
+- [x] Calendar date emails, sent after the Faculty Advisor checks the draft
+- [x] Automatic emails at 8 AM: a task due tomorrow, an overdue task (then every 3 days), and a registered activity tomorrow
+- [x] A daily limit of 450 emails, with password emails first
+- [x] A list of emails that could not be sent
 
 All emails still go to the test inbox, so nothing reaches a real student.
 

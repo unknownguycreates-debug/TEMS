@@ -21,7 +21,9 @@ public class EventTeamService {
     private final AuditLogDao audit;
     private final TemsProperties settings;
 
-    EventTeamService(JdbcClient jdbc, EmailOutboxDao outbox, AuditLogDao audit, TemsProperties settings) {
+    private final NotificationService notifications;
+    EventTeamService(JdbcClient jdbc, EmailOutboxDao outbox, AuditLogDao audit, TemsProperties settings, NotificationService notifications) {
+        this.notifications = notifications;
         this.jdbc = jdbc;
         this.outbox = outbox;
         this.audit = audit;
@@ -56,6 +58,7 @@ public class EventTeamService {
         record Person(String name, String email) {}
         var person = jdbc.sql("select s.name, u.email from students s join users u on u.id = s.user_id where s.id = ? and u.active").param(student)
                 .query(Person.class).optional().orElseThrow(() -> ApiException.notFound("member"));
+        notifications.tellStudent(student, "You are on an event team", "You can now open the dashboard of " + title + ".", "/events/" + eventId);
         outbox.add(person.email(), "You are on an event team", """
                 Hello %s,
 

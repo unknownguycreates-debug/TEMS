@@ -201,7 +201,7 @@ Do the flows in order, because later ones use records from earlier ones.
 ### Flow 7: Post funding and a calendar date
 
 1. **Head of Department:** open **Funding**, press **Add funding** and include a link to apply.
-2. **Advisor:** open **Academic Calendar** and add a date. An email draft opens, which you can close.
+2. **Advisor:** open **Academic Calendar** and add a date. An email draft opens. Read it and press **Send**.
 3. **Aarav:** open **Funding** and **Academic Calendar**.
 
 **It works if** Aarav sees both, and **Apply on the official site** opens the link. Aarav must not see any money received or spent.
@@ -214,11 +214,14 @@ Do the flows in order, because later ones use records from earlier ones.
 
 **It works if** Ishita can sign in only with the new password, and the switched-off member cannot sign in until the login is on again.
 
-### Things that are not shared between people yet
+### Flow 9: Chat and reminders
 
-These pages open, but they save only in the browser you use. Another person will not see what you add. This is expected, so please don't report it:
+1. **Aarav:** open **Messages** and send a message with a file.
+2. **Advisor:** open **Messages**, open Aarav and reply.
+3. **Advisor:** open **Reminders**, press **New reminder**, keep **All member students** and set today as the date.
+4. **Head of Department:** look for Aarav's messages.
 
-- Reminders, and messages that people type. Messages about a new opportunity do reach everyone
+**It works if** Aarav gets the reply without refreshing, every student gets the reminder by email and under the bell, and the Head of Department has no Messages page.
 
 ### Report a problem
 
@@ -278,15 +281,15 @@ The Faculty Advisor starts a session on the Attendance page at any time, for all
 
 ## Tasks and sprints
 
-The Faculty Advisor plans sprints and assigns tasks. Students move their cards and upload proof, which is then accepted or sent back. Both decisions are posted in the student's chat. Automatic emails are only previewed. Emails written from a template open in the mail app of the Faculty Advisor.
+The Faculty Advisor plans sprints and assigns tasks. Students move their cards and upload proof, which is then accepted or sent back. Both decisions are posted in the student's chat. With the backend, emails go out by themselves at 8 AM for a task due tomorrow and for an overdue task, then every 3 days. The demo only previews them.
 
 ## Messages
 
-The Faculty Advisor and each student share a private chat. Either side can send text, links to records, and photos, videos or other files of up to 10 MB each.
+The Faculty Advisor and each student share a private chat, which the Head of Department cannot read. Either side can send text, links to records, and photos, videos or other files of up to 10 MB each.
 
 ## Reminder and calendar emails
 
-Posting a reminder opens an email drafted from it, addressed to everyone the reminder is for. The same happens when an activity is approved or a date is added to the calendar, and the whole calendar can be emailed at any time. The Faculty Advisor presses send in the mail app. Sending without that step needs a backend with an email service.
+With the backend, members are emailed as soon as a reminder is posted. For an approved activity reminder or a calendar date, the Faculty Advisor checks the draft and presses Send. In the demo, the draft opens in the mail app instead and nothing is sent by the portal.
 
 ## Digital locker
 

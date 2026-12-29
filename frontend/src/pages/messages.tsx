@@ -2,6 +2,7 @@ import { format } from 'date-fns'
 import { Archive, ArrowLeft, Award, Banknote, CalendarCheck, ChevronRight, Link2, ListChecks, MessagesSquare, Paperclip, Search, Send, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom'
+import { toast } from 'sonner'
 import { EmptyState, PageHeader, Person, PersonAvatar } from '@/components/common/blocks'
 import { ContactButtons } from '@/components/common/contact-buttons'
 import { ChatFiles } from '@/components/common/chat-files'
@@ -11,7 +12,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { BACKEND, messageOf } from '@/lib/api'
 import { CHAT_LIMIT_MB, saveFiles } from '@/lib/files'
+import { sendMessage, useLiveNotifications } from '@/lib/records'
 import { conversationOf, latestMessages, previewOf, unreadFor } from '@/lib/messages'
 import { cn } from '@/lib/utils'
 import { isFundingOpen } from '@/lib/metrics'
@@ -46,8 +49,9 @@ function RecordSummary({ record }: { record: { label: string; to: string } }) {
 export default function Messages() {
   const { id } = useParams()
   const { students } = useDB()
-  const { student: me, manages } = useCurrentUser()
+  const { student: me, manages, chats } = useCurrentUser()
   const open = me ?? students.find((s) => s.id === id)
+  if (!chats) return <div className="bg-card rounded-lg border"><EmptyState icon={MessagesSquare} title="Private chats" body="These are between each student and the Faculty Advisor." /></div>
   if (manages && id && !open) return <NotFound what="student" />
   return (
     <div className="grid grid-cols-1 gap-6">
@@ -101,6 +105,8 @@ function Conversation({ student }: { student: Student }) {
   const [linked, setLinked] = useState(params.get('about') ?? '')
   const [files, setFiles] = useState<FileRef[]>([])
   const [over, setOver] = useState(false)
+  const [sending, setSending] = useState(false)
+  useLiveNotifications(4000)
   const picker = useRef<HTMLInputElement>(null)
   const end = useRef<HTMLDivElement>(null)
   const messages = conversationOf(student.id, db)
@@ -137,10 +143,16 @@ function Conversation({ student }: { student: Student }) {
   const send = () => {
     const body = draft.trim()
     if (!body && !files.length) return
+    const clear = () => (setDraft(''), setFiles([]), attach(''))
+    if (BACKEND) {
+      if (sending) return
+      setSending(true)
+      // What was typed stays in the box when it could not be sent.
+      sendMessage(student.id, body, files, link ?? null).then(clear, (e) => toast.error(messageOf(e))).finally(() => setSending(false))
+      return
+    }
     store.add('messages', { studentId: student.id, from: stakeholder, body, date: new Date().toISOString(), read: false, link: link ?? null, files })
-    setDraft('')
-    setFiles([])
-    attach('')
+    clear()
   }
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
@@ -200,7 +212,7 @@ function Conversation({ student }: { student: Student }) {
               <SelectContent className="max-w-[calc(100vw-2rem)]">{records.map((r) => <SelectItem key={r.to} value={r.to}>{r.label}</SelectItem>)}</SelectContent>
             </Select>
           </div>
-          <Button type="submit" disabled={!draft.trim() && !files.length}><Send />Send</Button>
+          <Button type="submit" disabled={sending || (!draft.trim() && !files.length)}><Send />Send</Button>
         </div>
       </form>
     </section>

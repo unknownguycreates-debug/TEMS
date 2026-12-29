@@ -23,7 +23,9 @@ public class AchievementService {
     private final FileStore files;
     private final AuditLogDao audit;
 
-    AchievementService(JdbcClient jdbc, FileStore files, AuditLogDao audit) {
+    private final NotificationService notifications;
+    AchievementService(JdbcClient jdbc, FileStore files, AuditLogDao audit, NotificationService notifications) {
+        this.notifications = notifications;
         this.jdbc = jdbc;
         this.files = files;
         this.audit = audit;
@@ -51,6 +53,7 @@ public class AchievementService {
         jdbc.sql("insert into achievements (id, student_id, type, title, issuer, date, description, status) values (?, ?, ?, ?, ?, ?, ?, 'Pending')")
                 .params(id, viewer.studentId(), body.type(), body.title().strip(), body.issuer().strip(), body.date(), body.description().strip()).update();
         files.attach(Owner.ACHIEVEMENT, id, viewer.userId(), body.evidence());
+        toCheck(viewer, body.title().strip());
     }
 
     /** A changed achievement is checked again. */
@@ -60,6 +63,7 @@ public class AchievementService {
                 .params(body.type(), body.title().strip(), body.issuer().strip(), body.date(), body.description().strip(), id).update();
         files.attach(Owner.ACHIEVEMENT, id, viewer.userId(), body.evidence());
         audit.add(viewer.userId(), "achievement changed", body.title());
+        toCheck(viewer, body.title().strip());
     }
 
     public void delete(Viewer viewer, UUID id) {
@@ -75,6 +79,12 @@ public class AchievementService {
         jdbc.sql("update achievements set status = ?, remark = ? where id = ?")
                 .params(decision.verified() ? "Verified" : "Rejected", decision.remark().strip(), id).update();
         audit.add(viewer.userId(), decision.verified() ? "achievement verified" : "achievement sent back", held.title());
+        notifications.tellStudent(held.studentId(), decision.verified() ? "Achievement verified" : "Achievement needs changes",
+                decision.remark().isBlank() ? held.title() : held.title() + ". " + decision.remark().strip(), "/achievements");
+    }
+
+    private void toCheck(Viewer viewer, String title) {
+        notifications.tellManagers("Achievement to verify", notifications.nameOf(viewer.studentId()) + " submitted \"" + title + "\".", "/achievements");
     }
 
     private Held find(UUID id) {

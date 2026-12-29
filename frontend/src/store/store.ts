@@ -56,12 +56,9 @@ const upgrade = (saved: Database): Database => {
 }
 
 /** With the backend, these come from it and are not left behind in the browser. */
-const ON_SERVER = ['staff', 'students', 'positions', 'achievements', 'activities', 'academic', 'funding', 'events', 'eventReports', 'sessions', 'sprints', 'tasks', 'opportunities', 'resources', 'notifications'] as const
+const ON_SERVER = ['staff', 'students', 'positions', 'achievements', 'activities', 'academic', 'funding', 'events', 'eventReports', 'sessions', 'sprints', 'tasks', 'opportunities', 'resources', 'notifications', 'messages', 'reminders'] as const
 type OnServer = Pick<Database, (typeof ON_SERVER)[number]>
 const serverPart = (from?: Database) => Object.fromEntries(ON_SERVER.map((k) => [k, from?.[k] ?? []])) as unknown as OnServer
-
-/** Messages typed in this browser stay in it. The ones the backend wrote are fetched each time. */
-const typedHere = (from: Database) => from.messages.filter((m) => !m.onServer)
 
 const saved = read<Database>(DB_KEY)
 let db: Database = BACKEND ? { ...createEmpty(), ...saved, ...serverPart() } : saved ? upgrade(saved) : createSeed()
@@ -87,6 +84,9 @@ const keepSession = () => {
 }
 keepSession()
 
+/** With the backend: the reminders this person has read. */
+let readHere = new Set<string>()
+
 const listeners = new Set<() => void>()
 
 const subscribe = (l: () => void) => (listeners.add(l), () => listeners.delete(l))
@@ -94,7 +94,7 @@ const emit = () => listeners.forEach((l) => l())
 
 const commit = (next: Database) => {
   db = next
-  if (!write(DB_KEY, BACKEND ? { ...db, ...serverPart(), messages: typedHere(db) } : db)) toast.error('This browser is out of space, so the last change will not survive a refresh.', { id: 'storage' })
+  if (!write(DB_KEY, BACKEND ? { ...db, ...serverPart() } : db)) toast.error('This browser is out of space, so the last change will not survive a refresh.', { id: 'storage' })
   emit()
 }
 
@@ -102,7 +102,7 @@ const commit = (next: Database) => {
 window.addEventListener('storage', (e) => {
   const next = e.key === DB_KEY && read<Database>(DB_KEY)
   if (!next) return
-  db = BACKEND ? { ...next, ...serverPart(db), messages: [...typedHere(next), ...db.messages.filter((m) => m.onServer)] } : upgrade(next)
+  db = BACKEND ? { ...next, ...serverPart(db) } : upgrade(next)
   emit()
 })
 
@@ -133,7 +133,7 @@ export const store = {
   /** Marks what the other side wrote in one conversation as read. */
   readMessages(studentId: string, reader: Stakeholder) {
     // Shown at once, and saved by the backend. If it is not saved, they show as unread again.
-    if (unreadFor(reader, db, studentId).some((m) => m.onServer)) api('PUT', `/messages/${studentId}/read`).catch(() => undefined)
+    if (BACKEND && unreadFor(reader, db, studentId).length) api('PUT', `/messages/${studentId}/read`).catch(() => undefined)
     commit({ ...db, messages: db.messages.map((m) => (m.studentId === studentId && m.from !== reader && !m.read ? { ...m, read: true } : m)) })
   },
   reset() {
@@ -148,11 +148,10 @@ export const setPeople = (staff: Staff[], students: Student[], positions: Positi
   emit()
 }
 
-/** Shows the records the backend sent. Which reminders were read is still remembered in this browser. */
-export const setRecords = (records: Pick<Database, 'achievements' | 'activities' | 'academic' | 'funding' | 'events' | 'eventReports' | 'sessions' | 'sprints' | 'tasks' | 'opportunities' | 'resources' | 'notifications' | 'messages'>) => {
-  const read = new Map(db.activities.map((a) => [a.id, a.reminderReadBy]))
-  const messages = [...typedHere(db), ...records.messages.map((m) => ({ ...m, onServer: true }))]
-  db = { ...db, ...records, messages, activities: records.activities.map((a) => ({ ...a, reminderReadBy: read.get(a.id) ?? [] })) }
+/** Shows the records the backend sent. readMarks are the reminders this person has read, by the id of the reminder or activity. */
+export const setRecords = (records: Pick<Database, 'achievements' | 'activities' | 'academic' | 'funding' | 'events' | 'eventReports' | 'sessions' | 'sprints' | 'tasks' | 'opportunities' | 'resources' | 'notifications' | 'messages' | 'reminders'>, readMarks: string[]) => {
+  readHere = new Set(readMarks)
+  db = { ...db, ...records, reminders: records.reminders.map((r) => ({ ...r, readBy: [] })), activities: records.activities.map((a) => ({ ...a, reminderReadBy: [] })) }
   emit()
 }
 
@@ -182,6 +181,8 @@ export interface CurrentUser {
   student: Student | undefined
   /** The staff member, when this is not a student. */
   staff: Staff | undefined
+  /** Private chats are for students and the Faculty Advisor. The Head of Department has none. */
+  chats: boolean
   /** Only the Faculty Advisor manages records. Every member student has the same access, whatever position they hold. */
   manages: boolean
 }
@@ -205,6 +206,7 @@ export function useCurrentUser(): CurrentUser {
       student,
       staff: member,
       manages: stakeholder === 'faculty',
+      chats: (member as { role?: string } | undefined)?.role !== 'HOD',
     }
   }, [current, students, staff, positions])
 }
@@ -250,13 +252,17 @@ export function useNotifications() {
     .filter((n) => isFor(n.audience, user, db))
     .sort((a, b) => b.date.localeCompare(a.date))
   type Item = (typeof mine)[number]
-  const isRead = (n: Item) => n.readBy.includes(user.id)
+  const isRead = (n: Item) => n.readBy.includes(user.id) || ((n.source === 'reminders' || n.source === 'activities') && readHere.has(n.id))
   const markRead = (n: Item) => {
     if (isRead(n)) return
     if (n.source === 'messages') store.readMessages(n.id, user.stakeholder)
     else if (BACKEND && n.source === 'notifications') {
       store.update('notifications', n.id, { readBy: [user.id] }) // Shown at once, and saved by the backend.
       api('PUT', `/notifications/${n.id}/read`).catch(() => undefined) // If it is not saved, it shows as unread again.
+    } else if (BACKEND && (n.source === 'reminders' || n.source === 'activities')) {
+      readHere.add(n.id)
+      commit({ ...db })
+      api('PUT', `/read-marks/${n.id}`).catch(() => undefined)
     } else if (n.source === 'activities') store.update('activities', n.id, (a) => ({ reminderReadBy: [...a.reminderReadBy, user.id] }))
     else store.update(n.source, n.id, (row) => ({ readBy: [...row.readBy, user.id] }))
   }

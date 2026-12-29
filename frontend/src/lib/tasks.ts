@@ -38,7 +38,7 @@ export function burndown(sprint: Sprint, tasks: Task[]) {
   })
 }
 
-/** Task decisions are also posted in the student's chat, where they can reply. With the backend, chat waits for phase 4. */
+/** Task decisions are also posted in the student's chat, where they can reply. With the backend, it posts them itself. */
 const tellStudent = (t: Task, body: string) =>
   store.add('messages', { studentId: t.studentId, from: 'faculty', body, date: new Date().toISOString(), read: false, link: { label: t.title, to: `/tasks/${t.id}` } })
 
@@ -51,11 +51,11 @@ export function acceptTask(t: Task) {
 
 export const sendBackTask = (t: Task) =>
   openForm({
-    title: 'Send back for changes', description: BACKEND ? 'The student sees your reason on the task.' : 'Your reason is posted in the student\'s chat.', submitLabel: 'Send back',
+    title: 'Send back for changes', description: 'Your reason is posted in the student\'s chat.', submitLabel: 'Send back',
     fields: [{ name: 'remark', label: 'What should change?', type: 'textarea' }],
     send: BACKEND ? ({ remark }) => change('PUT', `/tasks/${t.id}/decision`, { accepted: false, remark }) : undefined,
     onSubmit: ({ remark }) => {
-      if (BACKEND) return void toast.success('Sent back')
+      if (BACKEND) return void toast.success('Sent back. The reason is in the student\'s chat.')
       store.update('tasks', t.id, { status: 'In progress', remark })
       tellStudent(t, `"${t.title}" needs changes: ${remark}`)
       toast.success('Sent back. The reason is in the student\'s chat.')

@@ -123,7 +123,7 @@ public class AccountService {
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         tokens.save(new LoginToken(user, hash(token), purpose, now));
         // The part after # never leaves the browser, so the token does not end up in server logs.
-        outbox.add(user.getEmail(), subject, body.formatted(name, settings.website() + "/set-password#" + token));
+        outbox.addFirst(user.getEmail(), subject, body.formatted(name, settings.website() + "/set-password#" + token));
     }
 
     /** The email address a link belongs to, so the person sees which login they are setting a password for. */
@@ -161,7 +161,7 @@ public class AccountService {
     public void changeEmail(User user, String email) {
         if (user.getEmail().equals(email)) return;
         if (!user.getEmail().equalsIgnoreCase(email)) checkEmailIsFree(email);
-        outbox.add(user.getEmail(), "Your portal email was changed", """
+        outbox.addFirst(user.getEmail(), "Your portal email was changed", """
                 Hello,
 
                 The email of your IEEE Student Branch Management Portal login was changed to %s. If you did not expect this, tell the Faculty Advisor.

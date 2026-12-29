@@ -1,5 +1,9 @@
 package org.tems.controller;
 
+import org.tems.dto.SendMessage;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.PostMapping;
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -29,6 +33,12 @@ class MessageController {
     @GetMapping
     List<MessageResponse> all(@AuthenticationPrincipal String userId) {
         return messages.all(viewers.of(userId));
+    }
+
+    @PostMapping("/{studentId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void send(@AuthenticationPrincipal String userId, @PathVariable UUID studentId, @Valid @RequestBody SendMessage body) {
+        messages.send(viewers.of(userId), studentId, body);
     }
 
     @PutMapping("/{studentId}/read")

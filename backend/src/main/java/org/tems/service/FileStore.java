@@ -64,7 +64,8 @@ public class FileStore {
         ACHIEVEMENT("achievement_files", "achievement_id"), ACTIVITY("activity_files", "activity_id"),
         EVENT("event_files", "event_id"), EVENT_REPORT("event_report_files", "report_id"),
         TASK("task_proof_files", "task_id"),
-        APPLICATION("application_files", "application_id"), RESOURCE("resource_files", "resource_id");
+        APPLICATION("application_files", "application_id"), RESOURCE("resource_files", "resource_id"),
+        MESSAGE("message_files", "message_id");
 
         private final String table;
         private final String column;
@@ -108,6 +109,8 @@ public class FileStore {
                     or exists (select 1 from task_proof_files p join tasks k on k.id = p.task_id
                                where p.file_id = f.id and (:manages or k.student_id = :student))
                     or exists (select 1 from resource_files r where r.file_id = f.id)
+                    or exists (select 1 from message_files c join messages m on m.id = c.message_id
+                               where c.file_id = f.id and (:advisor or m.student_id = :student))
                     or exists (select 1 from application_files p join applications q on q.id = p.application_id
                                where p.file_id = f.id and (:manages or q.student_id = :student))
                     or exists (select 1 from event_files x join events e on e.id = x.event_id
@@ -115,7 +118,7 @@ public class FileStore {
                                    (select 1 from event_team t where t.event_id = e.id and t.student_id = :student))))
                     or (:manages and exists (select 1 from event_report_files r where r.file_id = f.id)))
                 """)
-                .param("id", id).param("user", viewer.userId()).param("manages", viewer.manages())
+                .param("id", id).param("user", viewer.userId()).param("manages", viewer.manages()).param("advisor", viewer.advisor())
                 .param("student", viewer.studentId() == null ? NOBODY : viewer.studentId())
                 .query(FileResponse.class).optional();
         return file.filter(f -> Files.exists(path(f.id()))).orElseThrow(() -> ApiException.notFound("file"));
@@ -156,6 +159,7 @@ public class FileStore {
                     and not exists (select 1 from task_proof_files a where a.file_id = f.id)
                     and not exists (select 1 from application_files a where a.file_id = f.id)
                     and not exists (select 1 from resource_files a where a.file_id = f.id)
+                    and not exists (select 1 from message_files a where a.file_id = f.id)
                 """).param(OffsetDateTime.now(clock).minusDays(1)).query(UUID.class).list().forEach(this::delete);
     }
 

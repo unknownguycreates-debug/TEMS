@@ -25,7 +25,9 @@ public class FundingService {
     private final JdbcClient jdbc;
     private final AuditLogDao audit;
 
-    FundingService(JdbcClient jdbc, AuditLogDao audit) {
+    private final NotificationService notifications;
+    FundingService(JdbcClient jdbc, AuditLogDao audit, NotificationService notifications) {
+        this.notifications = notifications;
         this.jdbc = jdbc;
         this.audit = audit;
     }
@@ -54,6 +56,7 @@ public class FundingService {
         jdbc.sql("insert into funding (id, title, provider, type, amount, eligibility, link, deadline, owner_id, status) values (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Open')")
                 .params(id, body.title().strip(), body.provider().strip(), body.type(), body.amount(), body.eligibility().strip(), body.link(), body.deadline(), body.ownerId()).update();
         audit.add(viewer.userId(), "funding added", body.title());
+        notifications.showStudents("New funding posted", body.title().strip() + ", from " + body.provider().strip() + ".", "/funding/" + id);
         return id;
     }
 
@@ -82,6 +85,7 @@ public class FundingService {
         if (!allowed) throw ApiException.invalid("This cannot be marked as " + next.toLowerCase() + " now.");
         jdbc.sql("update funding set status = ? where id = ?").params(next, id).update();
         audit.add(viewer.userId(), "funding " + next.toLowerCase(), held.title());
+        if (next.equals("Applied")) notifications.tellManagers("Funding applied for", held.title(), "/funding/" + id);
     }
 
     public void received(Viewer viewer, UUID id, BigDecimal amount) {

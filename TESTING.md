@@ -281,8 +281,6 @@ To test the lock: register Ishita too and have Ishita enter a wrong code 5 times
 
 ### 3.9 Telling students
 
-Built early from Phase 4.
-
 - [ ] **Advisor:** add a resource in the Digital Locker while **Ishita** has the portal open.
   **Expect:** within 15 seconds Ishita's bell shows it, and every student gets an email in the test inbox. Clicking the notification opens **Resources**.
 - [ ] **Advisor:** approve a proposed activity, or add one with a date from today onwards.
@@ -290,23 +288,69 @@ Built early from Phase 4.
 - [ ] **Ishita:** open the bell and click a notification, then refresh.
   **Expect:** it stays read.
 
-## Phases 4 to 6
+## Phase 4: Chat and emails
 
-Nothing else to test yet.
+Restart the backend first, so it can add its new tables.
+
+### 4.1 Private chat
+
+- [ ] **Aarav:** open **Messages** and send a message with a photo or file.
+  **Expect:** the Advisor sees it under **Messages** and can open the file.
+- [ ] **Advisor:** reply while Aarav has the chat open.
+  **Expect:** the reply appears within 5 seconds, without refreshing.
+- [ ] **Head of Department:** look for **Messages** in the menu, then open http://localhost:5173/messages.
+  **Expect:** there is no menu entry, and the page shows no conversations.
+- [ ] **Ishita:** open **Messages**.
+  **Expect:** none of Aarav's messages are there.
+- [ ] **Aarav:** attach a file larger than 10 MB.
+  **Expect:** it is refused.
+
+### 4.2 Notifications
+
+- [ ] **Aarav:** add an achievement. **Advisor:** open the bell.
+  **Expect:** it says there is an achievement to verify.
+- [ ] **Advisor:** verify it. **Aarav:** open the bell.
+  **Expect:** it says the achievement was verified, and stays read after you click it and refresh.
+- [ ] **Advisor:** give Aarav a task, then accept or send back the proof.
+  **Expect:** Aarav sees the task under the bell, and the decision as a message in the chat.
+
+### 4.3 Reminders
+
+- [ ] **Advisor:** open **Reminders**, press **New reminder** and set today as the date.
+  **Expect:** each student it is for gets an email in the test inbox at once, and sees it under the bell.
+- [ ] **Aarav:** press **Mark all as read**, then refresh.
+  **Expect:** it stays read, and there is no **New reminder** button.
+- [ ] **Advisor:** edit the reminder.
+  **Expect:** it is unread again, and no second email is sent.
+
+### 4.4 Calendar date emails
+
+- [ ] **Advisor:** add a date in the **Academic Calendar**, read the draft that opens and press **Send**.
+  **Expect:** the chosen students get the email in the test inbox. Closing the draft instead sends nothing.
+
+### 4.5 Emails at 8 AM
+
+The backend must be running. It looks every 15 minutes after 8 AM.
+
+- [ ] **Advisor:** give Aarav a task due tomorrow, and register Aarav for an activity that is tomorrow. Check the test inbox after 8 AM, or restart the backend if it is already later.
+  **Expect:** one "Due tomorrow" email and one "Tomorrow" email. Restarting again sends no second copy.
+- [ ] An unfinished task is also emailed the day after its date, then every 3 days.
+
+### 4.6 Emails that could not be sent
+
+- [ ] **Advisor:** open **Reminders** and scroll to the bottom.
+  **Expect:** a list headed **Emails that could not be sent**. It stays empty while the test inbox is running. An email is listed only after 8 tries, about 2 hours.
+
+The daily limit of 450 emails is checked by the automated tests, so there is nothing to try by hand.
+
+## Phases 5 and 6
+
+Nothing to test yet.
 
 | Phase | Will add |
 | --- | --- |
-| 4. Chat and emails | Private chat, notifications, reminders and automatic emails |
 | 5. Move to the server | The portal online, real emails and backups |
 | 6. Trial and switch | A one-week trial, then the live portal |
-
-## Please don't report these
-
-These pages open, but what you add stays in your own browser until a later phase:
-
-- Reminders, and messages that people type. Messages about a new opportunity do reach everyone
-
-The email draft that opens after adding a calendar date does not send anything. Close it.
 
 ## Report a problem
 

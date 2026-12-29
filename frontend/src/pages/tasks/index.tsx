@@ -149,7 +149,7 @@ function Emails({ tasks, sprint }: { tasks: Task[]; sprint: Sprint }) {
   const label = (id: string) => EMAIL_TEMPLATES.find((t) => t.id === id)?.label
   return (
     <>
-      <p className="bg-warning-soft rounded-md px-4 py-3"><strong className="text-warning">Preview only.</strong> This demo does not send emails by itself. It shows who would get one, and when. You can send any of them now from your mail app.</p>
+      <p className="bg-warning-soft rounded-md px-4 py-3">{BACKEND ? 'The portal sends these by itself at 8 in the morning. You can also send one now.' : <><strong className="text-warning">Preview only.</strong> This demo does not send emails by itself. It shows who would get one, and when. You can send any of them now from your mail app.</>}</p>
       <Panel title={`Emails for ${sprint.name}`} description="One the day before the due date, one the day after, then every three days until proof arrives" flush>
         <DataTable
           rows={rows}
@@ -157,7 +157,7 @@ function Emails({ tasks, sprint }: { tasks: Task[]; sprint: Sprint }) {
           columns={[
             { header: 'Student', cell: (r) => <Member id={r.studentId} />, sort: (r) => name(r.studentId) },
             { header: 'Task', cell: (r) => <span className="block max-w-64 whitespace-normal"><span className="block font-medium">{r.title}</span><span className="text-muted-foreground text-xs">Due {fmtDate(r.due)}</span></span>, sort: (r) => r.title },
-            { header: 'Would have gone out', cell: (r) => (r.plan.past.length ? plural(r.plan.past.length, 'email') : 'None'), sort: (r) => r.plan.past.length },
+            { header: BACKEND ? 'Due to have gone out' : 'Would have gone out', cell: (r) => (r.plan.past.length ? plural(r.plan.past.length, 'email') : 'None'), sort: (r) => r.plan.past.length },
             { header: 'Next email', cell: (r) => <span><span className="block">{label(r.plan.nextTemplate)}</span><span className="text-muted-foreground text-xs">{fmtDate(r.plan.next)}, {relativeDay(r.plan.next).toLowerCase()}</span></span>, sort: (r) => r.plan.next },
           ]}
           rowActions={(r) => <Button size="sm" variant="outline" aria-label={`Preview email to ${name(r.studentId)}`} onClick={() => openEmail({ to: [r.studentId], template: r.plan.nextTemplate, recordId: r.id })}>Preview</Button>}

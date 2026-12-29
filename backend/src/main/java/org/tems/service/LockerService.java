@@ -85,6 +85,7 @@ public class LockerService {
                 """).params(id, b.title().strip(), b.provider().strip(), b.type(), b.description().strip(), b.amount().strip(), b.deadline(), b.link(),
                 b.applyOn(), json.writeValueAsString(b.departments()), b.minYear(), b.documents().strip(), viewer.studentId()).update();
         audit.add(viewer.userId(), viewer.manages() ? "opportunity added" : "opportunity suggested", b.title().strip());
+        if (!viewer.manages()) notifications.tellManagers("Opportunity to verify", b.title().strip(), "/locker/" + id);
         return id;
     }
 
@@ -106,6 +107,8 @@ public class LockerService {
         jdbc.sql("update opportunities set status = ?, remark = ? where id = ?").params(body.verified() ? "Verified" : "Declined", remark, id).update();
         audit.add(viewer.userId(), body.verified() ? "opportunity verified" : "opportunity declined", held.title());
         if (body.verified()) announce(id);
+        else jdbc.sql("select suggested_by from opportunities where id = ? and suggested_by is not null").param(id).query(UUID.class).optional()
+                .ifPresent(student -> notifications.tellStudent(student, "Opportunity not published", held.title() + ". " + remark, "/locker/" + id));
     }
 
     /** Tells every student, also those who cannot apply. An opportunity is verified once, so this happens once. One whose last date has passed is not announced. */
@@ -159,6 +162,7 @@ public class LockerService {
                 .params(application, id, viewer.studentId(), activities.today(), json.writeValueAsString(answers)).update();
         if (added == 0) throw ApiException.invalid("You have already applied.");
         files.attach(Owner.APPLICATION, application, viewer.userId(), body.files());
+        notifications.tellManagers("New application", notifications.nameOf(viewer.studentId()) + " applied for " + held.title() + ".", "/locker/" + id);
     }
 
     /** Every question of this type of opportunity, in order, and at least one document. */
@@ -183,6 +187,7 @@ public class LockerService {
         int changed = jdbc.sql("update applications set status = ? where opportunity_id = ? and student_id = ?").params(status, id, studentId).update();
         if (changed == 0) throw ApiException.notFound("application");
         audit.add(viewer.userId(), "application marked " + status.toLowerCase(), held.title());
+        notifications.tellStudent(studentId, "Application: " + status.toLowerCase(), held.title(), "/locker/" + id);
     }
 
     @Transactional(readOnly = true)
