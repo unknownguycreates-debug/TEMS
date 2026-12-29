@@ -209,13 +209,17 @@ const tasks: Task[] = [
 const opportunity = (o: Pick<Opportunity, 'id' | 'title' | 'provider' | 'type' | 'description' | 'link' | 'status'> & Partial<Opportunity>): Opportunity => ({
   amount: '', deadline: '', applyOn: 'Portal', departments: [], minYear: 1, documents: '', suggestedBy: '', remark: '', applicants: [], ...o,
 })
+const travel = (event: string, when: string, part: string, cost: string) => [
+  { question: 'Event you want to attend', answer: event }, { question: 'Its dates and place', answer: when },
+  { question: 'Your part in it', answer: part }, { question: 'Travel and registration cost (₹)', answer: cost },
+]
 const opportunities: Opportunity[] = [
   opportunity({
     id: 'o1', title: 'Student Conference Travel Support (sample)', provider: 'IEEE society (sample)', type: 'Travel grant', amount: 'Up to ₹40,000', deadline: d(18), minYear: 2, documents: 'Accepted paper or poster', status: 'Verified', link: 'https://students.ieee.org/student-opportunities/',
     description: 'Helps a student who has an accepted paper or poster pay for travel and registration.',
     applicants: [
-      { studentId: 's3', date: d(-3), statement: 'My paper on campus energy use was accepted for a student conference in February. I would present it and share what I learn with the branch.', files: [file('acceptance-letter.pdf', 220)], status: 'Shortlisted' },
-      { studentId: 's12', date: d(-1), statement: 'I have a poster on fault detection in small motors, and this would be my first conference.', files: [file('poster-abstract.pdf', 310)], status: 'Applied' },
+      { studentId: 's3', date: d(-3), answers: travel('Student conference on energy (sample)', 'February, Pune', 'Presenting my paper on campus energy use', '18000'), files: [file('acceptance-letter.pdf', 220)], status: 'Shortlisted' },
+      { studentId: 's12', date: d(-1), answers: travel('Student poster session (sample)', 'March, Bhopal', 'Presenting a poster on fault detection in small motors', '9500'), files: [file('poster-abstract.pdf', 310)], status: 'Applied' },
     ],
   }),
   opportunity({

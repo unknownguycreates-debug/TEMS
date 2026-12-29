@@ -2,7 +2,7 @@ import { addDays, parseISO } from 'date-fns'
 import { useMemo, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { createEmpty, createSeed } from '@/data/seed'
-import { BACKEND } from '@/lib/api'
+import { api, BACKEND } from '@/lib/api'
 import { FACULTY_LABEL, STUDENT_LABEL } from '@/lib/constants'
 import { fmtDate, fmtTime, isUpcoming, today, toISO } from '@/lib/dates'
 import { clearFiles } from '@/lib/files'
@@ -56,9 +56,12 @@ const upgrade = (saved: Database): Database => {
 }
 
 /** With the backend, these come from it and are not left behind in the browser. */
-const ON_SERVER = ['staff', 'students', 'positions', 'achievements', 'activities', 'academic', 'funding', 'events', 'eventReports'] as const
+const ON_SERVER = ['staff', 'students', 'positions', 'achievements', 'activities', 'academic', 'funding', 'events', 'eventReports', 'sessions', 'sprints', 'tasks', 'opportunities', 'resources', 'notifications'] as const
 type OnServer = Pick<Database, (typeof ON_SERVER)[number]>
 const serverPart = (from?: Database) => Object.fromEntries(ON_SERVER.map((k) => [k, from?.[k] ?? []])) as unknown as OnServer
+
+/** Messages typed in this browser stay in it. The ones the backend wrote are fetched each time. */
+const typedHere = (from: Database) => from.messages.filter((m) => !m.onServer)
 
 const saved = read<Database>(DB_KEY)
 let db: Database = BACKEND ? { ...createEmpty(), ...saved, ...serverPart() } : saved ? upgrade(saved) : createSeed()
@@ -91,7 +94,7 @@ const emit = () => listeners.forEach((l) => l())
 
 const commit = (next: Database) => {
   db = next
-  if (!write(DB_KEY, BACKEND ? { ...db, ...serverPart() } : db)) toast.error('This browser is out of space, so the last change will not survive a refresh.', { id: 'storage' })
+  if (!write(DB_KEY, BACKEND ? { ...db, ...serverPart(), messages: typedHere(db) } : db)) toast.error('This browser is out of space, so the last change will not survive a refresh.', { id: 'storage' })
   emit()
 }
 
@@ -99,7 +102,7 @@ const commit = (next: Database) => {
 window.addEventListener('storage', (e) => {
   const next = e.key === DB_KEY && read<Database>(DB_KEY)
   if (!next) return
-  db = BACKEND ? { ...next, ...serverPart(db) } : upgrade(next)
+  db = BACKEND ? { ...next, ...serverPart(db), messages: [...typedHere(next), ...db.messages.filter((m) => m.onServer)] } : upgrade(next)
   emit()
 })
 
@@ -129,6 +132,8 @@ export const store = {
   },
   /** Marks what the other side wrote in one conversation as read. */
   readMessages(studentId: string, reader: Stakeholder) {
+    // Shown at once, and saved by the backend. If it is not saved, they show as unread again.
+    if (unreadFor(reader, db, studentId).some((m) => m.onServer)) api('PUT', `/messages/${studentId}/read`).catch(() => undefined)
     commit({ ...db, messages: db.messages.map((m) => (m.studentId === studentId && m.from !== reader && !m.read ? { ...m, read: true } : m)) })
   },
   reset() {
@@ -144,9 +149,10 @@ export const setPeople = (staff: Staff[], students: Student[], positions: Positi
 }
 
 /** Shows the records the backend sent. Which reminders were read is still remembered in this browser. */
-export const setRecords = (records: Pick<Database, 'achievements' | 'activities' | 'academic' | 'funding' | 'events' | 'eventReports'>) => {
+export const setRecords = (records: Pick<Database, 'achievements' | 'activities' | 'academic' | 'funding' | 'events' | 'eventReports' | 'sessions' | 'sprints' | 'tasks' | 'opportunities' | 'resources' | 'notifications' | 'messages'>) => {
   const read = new Map(db.activities.map((a) => [a.id, a.reminderReadBy]))
-  db = { ...db, ...records, activities: records.activities.map((a) => ({ ...a, reminderReadBy: read.get(a.id) ?? [] })) }
+  const messages = [...typedHere(db), ...records.messages.map((m) => ({ ...m, onServer: true }))]
+  db = { ...db, ...records, messages, activities: records.activities.map((a) => ({ ...a, reminderReadBy: read.get(a.id) ?? [] })) }
   emit()
 }
 
@@ -248,7 +254,10 @@ export function useNotifications() {
   const markRead = (n: Item) => {
     if (isRead(n)) return
     if (n.source === 'messages') store.readMessages(n.id, user.stakeholder)
-    else if (n.source === 'activities') store.update('activities', n.id, (a) => ({ reminderReadBy: [...a.reminderReadBy, user.id] }))
+    else if (BACKEND && n.source === 'notifications') {
+      store.update('notifications', n.id, { readBy: [user.id] }) // Shown at once, and saved by the backend.
+      api('PUT', `/notifications/${n.id}/read`).catch(() => undefined) // If it is not saved, it shows as unread again.
+    } else if (n.source === 'activities') store.update('activities', n.id, (a) => ({ reminderReadBy: [...a.reminderReadBy, user.id] }))
     else store.update(n.source, n.id, (row) => ({ readBy: [...row.readBy, user.id] }))
   }
   return { items: mine, unread: mine.filter((n) => !isRead(n)).length, isRead, markRead, markAll: () => mine.forEach(markRead) }

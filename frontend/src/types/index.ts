@@ -147,6 +147,8 @@ export interface Message extends Entity {
   read: boolean
   link: { label: string; to: string } | null
   files?: FileRef[]
+  /** Written by the backend, so it is not kept in the browser. */
+  onServer?: boolean
 }
 
 export type FundingStatus = 'Open' | 'Applied' | 'Approved' | 'Rejected' | 'Closed'
@@ -193,10 +195,17 @@ export interface Task extends Entity {
   doneOn: ISODate | ''
 }
 
+export interface Answer {
+  question: string
+  answer: string
+}
+
 export interface Applicant {
   studentId: string
   date: ISODate
-  statement: string
+  /** Only in applications sent before there were questions. */
+  statement?: string
+  answers?: Answer[]
   files: FileRef[]
   status: 'Applied' | 'Shortlisted' | 'Selected' | 'Not selected'
 }

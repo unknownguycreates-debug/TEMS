@@ -38,7 +38,5 @@ public final class EventDtos {
 
     public record Member(@NotNull UUID studentId) {}
 
-    public record Code(@NotBlank @Size(max = 40) String code, @NotBlank @Size(max = 60) String collegeId) {}
-
     private EventDtos() {}
 }

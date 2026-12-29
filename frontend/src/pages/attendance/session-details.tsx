@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { presentIn, setStatus } from '@/lib/attendance'
 import { fmtDate } from '@/lib/dates'
 import { NotFound } from '@/pages/not-found'
+import { useLiveRecords } from '@/lib/records'
 import { useDB, useStudentLookup } from '@/store/store'
 
 /** Everyone expected at one session. The Faculty Advisor can correct any entry. */
@@ -18,6 +19,7 @@ export default function SessionDetails() {
   const s = useDB().sessions.find((x) => x.id === id)
   const { name } = useStudentLookup()
   const navigate = useNavigate()
+  useLiveRecords()
   if (!s) return <NotFound what="attendance session" />
   return (
     <div className="grid grid-cols-1 gap-6">

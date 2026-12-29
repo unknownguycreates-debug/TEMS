@@ -2,17 +2,18 @@ import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { api, ApiError, BACKEND, messageOf } from '@/lib/api'
 import { isServerFile, readFile } from '@/lib/files'
-import { setRecords, signOut } from '@/store/store'
-import type { AcademicDate, Achievement, Activity, EventDashboard, EventReport, FileRef, Funding } from '@/types'
+import { setRecords, signOut, store } from '@/store/store'
+import type { AcademicDate, Achievement, Activity, Answer, AttendanceSession, EventDashboard, EventReport, FileRef, Funding, Message, Notification, Opportunity, Resource, Sprint, Task } from '@/types'
 
-/** Achievements, activities, the calendar, funding and event dashboards that live in the backend. */
+/** Achievements, activities, the calendar, funding, event dashboards, attendance, sprints, tasks and the digital locker that live in the backend. */
 
 export async function loadRecords() {
-  const [achievements, activities, academic, funding, events, eventReports] = await Promise.all([
+  const [achievements, activities, academic, funding, events, eventReports, sessions, sprints, tasks, opportunities, resources, notifications, messages] = await Promise.all([
     api<Achievement[]>('GET', '/achievements'), api<Activity[]>('GET', '/activities'), api<AcademicDate[]>('GET', '/academic'), api<Funding[]>('GET', '/funding'),
-    api<EventDashboard[]>('GET', '/events'), api<EventReport[]>('GET', '/event-reports'),
+    api<EventDashboard[]>('GET', '/events'), api<EventReport[]>('GET', '/event-reports'), api<AttendanceSession[]>('GET', '/sessions'), api<Sprint[]>('GET', '/sprints'), api<Task[]>('GET', '/tasks'), api<Opportunity[]>('GET', '/opportunities'), api<Resource[]>('GET', '/resources'), api<Notification[]>('GET', '/notifications'),
+    api<Message[]>('GET', '/messages'),
   ])
-  setRecords({ achievements, activities, academic, funding, events, eventReports })
+  setRecords({ achievements, activities, academic, funding, events, eventReports, sessions, sprints, tasks, opportunities, resources, notifications, messages })
 }
 
 /** For pages people work on together: what the others change shows up without a refresh. */
@@ -20,6 +21,20 @@ export const useLiveRecords = () =>
   useEffect(() => {
     if (!BACKEND) return
     const timer = setInterval(() => document.hidden || loadRecords().catch(() => undefined), 15_000)
+    return () => clearInterval(timer)
+  }, [])
+
+/** Keeps the bell up to date. When something new has arrived, the records it points to are fetched too. */
+export const useLiveNotifications = () =>
+  useEffect(() => {
+    if (!BACKEND) return
+    const check = async () => {
+      const [notifications, messages] = await Promise.all([api<Notification[]>('GET', '/notifications'), api<Message[]>('GET', '/messages')])
+      const { notifications: shown, messages: read } = store.get()
+      const seen = new Set([...shown, ...read].map((x) => x.id))
+      if ([...notifications, ...messages].some((x) => !seen.has(x.id))) await loadRecords()
+    }
+    const timer = setInterval(() => document.hidden || check().catch(() => undefined), 15_000)
     return () => clearInterval(timer)
   }, [])
 
@@ -57,6 +72,18 @@ async function upload(files: FileRef[]) {
 
 export async function saveAchievement(v: Record<string, unknown>, id?: string) {
   await change(id ? 'PUT' : 'POST', id ? `/achievements/${id}` : '/achievements', { ...v, evidence: await upload(v.evidence as FileRef[]) })
+}
+
+export async function saveProof(id: string, files: FileRef[], link: string, note: string) {
+  await change('PUT', `/tasks/${id}/proof`, { files: await upload(files), link, note })
+}
+
+export async function saveApplication(opportunityId: string, answers: Answer[], files: FileRef[]) {
+  await change('POST', `/opportunities/${opportunityId}/applications`, { answers, files: await upload(files) })
+}
+
+export async function saveResource(v: Record<string, unknown>, id?: string) {
+  await change(id ? 'PUT' : 'POST', id ? `/resources/${id}` : '/resources', { ...v, files: await upload(v.files as FileRef[]) })
 }
 
 /** Returns the id of the activity. */

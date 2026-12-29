@@ -15,6 +15,7 @@ import { FACULTY_LABEL, STUDENT_LABEL } from '@/lib/constants'
 import { ayLabel, currentAY, setAcademicYear, useAcademicYear } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { eventsFor } from '@/lib/events'
+import { useLiveNotifications } from '@/lib/records'
 import { signIn, signOut, store, useCurrentUser, useDB, useNotifications } from '@/store/store'
 
 const TITLES: Record<string, string> = {
@@ -44,6 +45,7 @@ function Breadcrumb() {
 }
 
 function NotificationMenu() {
+  useLiveNotifications()
   const { items, unread, isRead, markRead, markAll } = useNotifications()
   const navigate = useNavigate()
   return (

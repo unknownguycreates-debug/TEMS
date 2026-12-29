@@ -1,3 +1,4 @@
+import { answersOf } from '@/lib/applications'
 import { fmtDate, today } from '@/lib/dates'
 import type { Database, Opportunity } from '@/types'
 
@@ -8,6 +9,7 @@ export async function downloadApplicants(o: Opportunity, { students }: Database)
     const student = students.find((s) => s.id === a.studentId)
     return student ? [{ ...a, student }] : []
   })
+  const questions = [...new Set(rows.flatMap((r) => answersOf(r).map((a) => a.question)))]
   type Row = (typeof rows)[number]
   const column = (title: string, width: number, value: (r: Row) => string | number) => ({
     header: { value: title, fontWeight: 'bold' as const, backgroundColor: '#eaf3f9' }, width,
@@ -20,7 +22,7 @@ export async function downloadApplicants(o: Opportunity, { students }: Database)
     column('Year', 8, (r) => r.student.year),
     column('Email', 36, (r) => r.student.email),
     column('Phone', 18, (r) => r.student.phone),
-    column('Statement', 60, (r) => r.statement || (o.applyOn === 'Official site' ? 'Applied on the official site' : '')),
+    ...questions.map((q) => column(q, 40, (r) => answersOf(r).find((a) => a.question === q)?.answer ?? '')),
     column('Documents', 34, (r) => r.files.map((f) => f.name).join(', ')),
     column('Date applied', 16, (r) => fmtDate(r.date)),
     column('Status', 16, (r) => r.status),

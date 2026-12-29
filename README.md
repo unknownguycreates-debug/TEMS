@@ -174,7 +174,7 @@ Do the flows in order, because later ones use records from earlier ones.
 1. **Ishita:** open **Activities** and press **Propose activity**. Set the date to **today**, because flow 6 needs it.
 2. **Advisor:** open the activity and press **Send back**. Write what should change.
 3. **Ishita:** press **Edit and resubmit**, change something and send it again.
-4. **Advisor:** press **Approve activity**. Keep **Create an event dashboard** on and Ishita ticked, but not Aarav. Then confirm. An email draft opens, which you can close.
+4. **Advisor:** press **Approve activity**. Keep **Create an event dashboard** on and Ishita ticked, but not Aarav. Then confirm. Every student gets a notification and an email.
 5. **Ishita and Aarav:** open the activity and press **Register**.
 
 **It works if** Ishita sees the advisor's reason in step 3, both can register, and the test inbox has an email telling Ishita about the event team.
@@ -218,10 +218,7 @@ Do the flows in order, because later ones use records from earlier ones.
 
 These pages open, but they save only in the browser you use. Another person will not see what you add. This is expected, so please don't report it:
 
-- Messages, reminders and notifications
-- Sprints and normal tasks (event tasks are shared)
-- Attendance sessions that are not for an event
-- Digital Locker
+- Reminders, and messages that people type. Messages about a new opportunity do reach everyone
 
 ### Report a problem
 
@@ -293,7 +290,7 @@ Posting a reminder opens an email drafted from it, addressed to everyone the rem
 
 ## Digital locker
 
-Opportunities stay hidden until the Faculty Advisor verifies them. Eligible members are then notified and can apply. The applicant list downloads as an Excel file. The Resources tab is shared by both logins.
+Opportunities stay hidden until the Faculty Advisor verifies them. Every member is then messaged, and eligible members can apply. The questions fit the type of opportunity, and every application needs at least one file, such as a proposal or a marksheet. For an opportunity on an official site, the student uploads proof of applying. The applicant list downloads as an Excel file with one column for each question. With the backend, publishing also emails every member. The demo sends no email. The Resources tab is shared by both logins.
 
 ## Funding
 

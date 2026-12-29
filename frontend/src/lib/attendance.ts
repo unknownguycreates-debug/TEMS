@@ -2,7 +2,7 @@ import { toast } from 'sonner'
 import { openForm } from '@/components/common/dialogs'
 import { BACKEND } from '@/lib/api'
 import { today } from '@/lib/dates'
-import { change } from '@/lib/records'
+import { act, change } from '@/lib/records'
 import { studentOptions } from '@/lib/record-forms'
 import { store } from '@/store/store'
 import type { AttendanceSession, Student } from '@/types'
@@ -24,7 +24,9 @@ export const openSessionForm = () =>
       { name: 'title', label: 'What is it for?', hint: 'For example, weekly meeting' },
       { name: 'members', label: 'Who should attend', type: 'checks', options: studentOptions(), optional: true, hint: 'Leave empty for all member students' },
     ],
+    send: BACKEND ? ({ title, members }) => change('POST', '/sessions', { title, members }) : undefined,
     onSubmit: ({ title, members }) => {
+      if (BACKEND) return void toast.success('Session started. Tell members the code.')
       const ids: string[] = members.length ? members : store.get().students.map((s) => s.id)
       store.add('sessions', { title, date: today(), startedAt: new Date().toISOString(), code: newCode(), members: ids.map((studentId) => ({ studentId, status: 'Pending' })) })
       toast.success('Session started. Tell members the code.')
@@ -32,14 +34,14 @@ export const openSessionForm = () =>
   })
 
 /** Replaces the code of a running session. The earlier code stops working. */
-export const renewCode = (s: AttendanceSession) => store.update('sessions', s.id, { code: newCode() })
+export const renewCode = (s: AttendanceSession) => (BACKEND ? act('POST', `/sessions/${s.id}/code`) : store.update('sessions', s.id, { code: newCode() }))
 
 /** Ends the session. Members who did not mark their attendance are marked absent. */
 export const endSession = (s: AttendanceSession) =>
-  store.update('sessions', s.id, (x) => ({ code: '', members: x.members.map((m) => (m.status === 'Pending' ? { ...m, status: 'Absent' } : m)) }))
+  BACKEND ? act('DELETE', `/sessions/${s.id}/code`) : store.update('sessions', s.id, (x) => ({ code: '', members: x.members.map((m) => (m.status === 'Pending' ? { ...m, status: 'Absent' } : m)) }))
 
 export const setStatus = (id: string, studentId: string, status: 'Present' | 'Absent') =>
-  store.update('sessions', id, (x) => ({ members: x.members.map((m) => (m.studentId === studentId ? { ...m, status } : m)) }))
+  BACKEND ? act('PUT', `/sessions/${id}/members/${studentId}`, undefined, { status }) : store.update('sessions', id, (x) => ({ members: x.members.map((m) => (m.studentId === studentId ? { ...m, status } : m)) }))
 
 /** Marks the student present at the session or event with this code, and returns its title, or says what is wrong. */
 function markPresent(student: Student, code: string, collegeId: string): { title: string } | { error: string } {
@@ -59,9 +61,6 @@ function markPresent(student: Student, code: string, collegeId: string): { title
   return { title: activity!.title }
 }
 
-/** Sessions are still kept in this browser. Event codes are checked by the backend. */
-const isSessionCode = (code: string) => store.get().sessions.some((s) => s.code && s.code === clean(code))
-
 export function openAttendanceForm(student: Student, values: { code: string; collegeId: string } = { code: '', collegeId: student.enrollment }) {
   openForm({
     title: 'Mark my attendance', description: 'The Faculty Advisor or the event team tells you the code.', submitLabel: 'Mark me present', values,
@@ -70,7 +69,7 @@ export function openAttendanceForm(student: Student, values: { code: string; col
       { name: 'collegeId', label: 'College ID', half: true },
     ],
     send: BACKEND ? async (v) => {
-      if (!isSessionCode(v.code)) v.title = (await change<{ title: string }>('POST', '/attendance', { code: v.code, collegeId: v.collegeId })).title
+      v.title = (await change<{ title: string }>('POST', '/attendance', { code: v.code, collegeId: v.collegeId })).title
     } : undefined,
     onSubmit: ({ code, collegeId, title }) => {
       const result = title ? { title } : markPresent(student, code, collegeId)

@@ -62,7 +62,9 @@ public class FileStore {
     /** The tables that attach files to a record. */
     public enum Owner {
         ACHIEVEMENT("achievement_files", "achievement_id"), ACTIVITY("activity_files", "activity_id"),
-        EVENT("event_files", "event_id"), EVENT_REPORT("event_report_files", "report_id");
+        EVENT("event_files", "event_id"), EVENT_REPORT("event_report_files", "report_id"),
+        TASK("task_proof_files", "task_id"),
+        APPLICATION("application_files", "application_id"), RESOURCE("resource_files", "resource_id");
 
         private final String table;
         private final String column;
@@ -93,7 +95,7 @@ public class FileStore {
                 .collect(Collectors.groupingBy(Row::recordId, Collectors.mapping(r -> new FileResponse(r.id(), r.name(), r.size(), r.type()), Collectors.toList())));
     }
 
-    /** A file, if this person may open it: their own upload, a profile photo, a report, evidence they may check, or a paper of their event. */
+    /** A file, if this person may open it: their own upload, a profile photo, a report, evidence they may check, proof of a task, or a paper of their event. */
     public FileResponse open(UUID id, Viewer viewer) {
         var file = jdbc.sql("""
                 select f.id, f.name, f.size, f.type from files f where f.id = :id and (
@@ -103,6 +105,11 @@ public class FileStore {
                     or exists (select 1 from activity_files a where a.file_id = f.id)
                     or exists (select 1 from achievement_files e join achievements a on a.id = e.achievement_id
                                where e.file_id = f.id and (:manages or a.student_id = :student))
+                    or exists (select 1 from task_proof_files p join tasks k on k.id = p.task_id
+                               where p.file_id = f.id and (:manages or k.student_id = :student))
+                    or exists (select 1 from resource_files r where r.file_id = f.id)
+                    or exists (select 1 from application_files p join applications q on q.id = p.application_id
+                               where p.file_id = f.id and (:manages or q.student_id = :student))
                     or exists (select 1 from event_files x join events e on e.id = x.event_id
                                where x.file_id = f.id and (:manages or (e.status = 'Open' and exists
                                    (select 1 from event_team t where t.event_id = e.id and t.student_id = :student))))
@@ -146,6 +153,9 @@ public class FileStore {
                     and not exists (select 1 from achievement_files a where a.file_id = f.id)
                     and not exists (select 1 from event_files a where a.file_id = f.id)
                     and not exists (select 1 from event_report_files a where a.file_id = f.id)
+                    and not exists (select 1 from task_proof_files a where a.file_id = f.id)
+                    and not exists (select 1 from application_files a where a.file_id = f.id)
+                    and not exists (select 1 from resource_files a where a.file_id = f.id)
                 """).param(OffsetDateTime.now(clock).minusDays(1)).query(UUID.class).list().forEach(this::delete);
     }
 

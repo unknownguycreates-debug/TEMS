@@ -9,11 +9,13 @@ import { Button } from '@/components/ui/button'
 import { absentIn, openAttendanceForm, openSessionForm, presentIn } from '@/lib/attendance'
 import { fmtDate, relativeDay, useAcademicYear } from '@/lib/dates'
 import { pct, sum } from '@/lib/format'
+import { useLiveRecords } from '@/lib/records'
 import { useCurrentUser, useDB, useStudentLookup } from '@/store/store'
 import type { Student } from '@/types'
 
 export default function Attendance({ view = 'sessions' }: { view?: 'sessions' | 'members' }) {
   const { student } = useCurrentUser()
+  useLiveRecords()
   if (student) return <MyAttendance me={student} />
   return (
     <div className="grid grid-cols-1 gap-6">

@@ -62,7 +62,7 @@ export const openApproveForm = (a: Activity) =>
         if (dashboard) addDashboard(a.id, a.title, team)
       }
       toast.success(dashboard ? 'Activity approved. Its event dashboard is ready.' : 'Activity approved. Registration is open.')
-      emailEvent(a.id)
+      if (!BACKEND) emailEvent(a.id) // The backend emails the students itself.
     },
   })
 
