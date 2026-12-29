@@ -2,8 +2,9 @@ import { toast } from 'sonner'
 import { openForm, type Field } from '@/components/common/dialogs'
 import { openEmail } from '@/components/common/email-dialog'
 import { upcomingEvents } from '@/lib/calendar-email'
-import { saveMember, saveOwnDetails } from '@/lib/account'
+import { saveMember, saveOwnDetails, savePosition } from '@/lib/account'
 import { BACKEND } from '@/lib/api'
+import { change, saveAchievement, saveActivity, saveDate, saveReport } from '@/lib/records'
 import { ACADEMIC_KINDS, ACHIEVEMENT_TYPES, ACTIVITY_CATEGORIES, DEPARTMENTS, FUNDING_TYPES } from '@/lib/constants'
 import { fmtDate, fromToday, today } from '@/lib/dates'
 import { uid } from '@/lib/format'
@@ -82,7 +83,9 @@ export function openPositionForm(student: Student) {
       { name: 'positionId', label: 'Position', type: 'select', options: [{ value: 'none', label: 'No position' }, ...positions.map((p) => ({ value: p.id, label: p.holderId && p.holderId !== student.id ? `${p.name}, now ${nameOf(p.holderId)}` : p.name }))] },
       { name: 'since', label: 'From', type: 'date', half: true },
     ],
+    send: BACKEND ? (v) => savePosition(student.id, v.positionId === 'none' ? null : String(v.positionId), String(v.since)) : undefined,
     onSubmit: ({ positionId, since }) => {
+      if (BACKEND) return void toast.success('Position saved')
       held.filter((p) => p.id !== positionId).forEach((p) => setHolder(p.id, '', since))
       const next = positions.find((p) => p.id === positionId)
       if (next && next.holderId !== student.id) {
@@ -108,7 +111,9 @@ export function openAchievementForm(studentId: string, a?: Achievement) {
       { name: 'description', label: 'Details', type: 'textarea', optional: true },
       { name: 'evidence', label: 'Evidence', type: 'files' },
     ],
+    send: BACKEND ? (v) => saveAchievement(v, a?.id) : undefined,
     onSubmit: (v) => {
+      if (BACKEND) return void toast.success('Submitted for verification')
       if (a) store.update('achievements', a.id, { ...v, status: 'Pending', remark: '' })
       else store.add('achievements', { ...(v as Omit<Achievement, 'id'>), studentId, status: 'Pending', remark: '' })
       store.notify({ title: 'Achievement to verify', body: `${nameOf(studentId)} submitted "${v.title}".`, audience: 'faculty', link: '/achievements' })
@@ -137,7 +142,15 @@ export function openActivityForm({ activity, proposedBy = '', onDone }: { activi
       { name: 'venue', label: 'Venue', optional: true },
       { name: 'conductedBy', label: 'Conducted by', type: 'checks', options: studentOptions(), optional: true },
     ],
+    send: BACKEND ? async (v) => void (v.id = await saveActivity(v, activity?.id)) : undefined,
     onSubmit: (v) => {
+      if (BACKEND) {
+        if (activity) return void toast.success(resubmit ? 'Sent for approval again' : 'Activity saved')
+        toast.success(approved ? 'Activity added' : 'Sent for approval')
+        onDone?.(v.id)
+        if (approved) emailEvent(v.id)
+        return
+      }
       if (activity) {
         store.update('activities', activity.id, { ...v, ...(resubmit && { status: 'Proposed', remark: '' }), ...(v.date !== activity.date && { reminderReadBy: [] }) })
         if (resubmit) askApproval({ ...activity, ...v })
@@ -163,7 +176,9 @@ export function openBudgetForm(a: Activity, lineId?: string) {
       { name: 'planned', label: 'Planned in rupees', type: 'number', half: true },
       { name: 'actual', label: 'Actual in rupees', type: 'number', half: true, optional: true },
     ],
+    send: BACKEND ? ({ head, planned, actual }) => change(line ? 'PUT' : 'POST', `/activities/${a.id}/budget${line ? `/${line.id}` : ''}`, { head, planned, actual }) : undefined,
     onSubmit: ({ head, planned, actual }) => {
+      if (BACKEND) return void toast.success('Budget updated')
       const next = { head, planned, actual }
       store.update('activities', a.id, (x) => ({ budget: line ? x.budget.map((b) => (b.id === line.id ? { ...b, ...next } : b)) : [...x.budget, { ...next, id: uid('b') }] }))
       toast.success('Budget updated')
@@ -175,7 +190,8 @@ export const openReportForm = (a: Activity) =>
   openForm({
     title: `Report for ${a.title}`, submitLabel: 'Save report', values: a,
     fields: [{ name: 'report', label: 'What happened', type: 'textarea' }, { name: 'files', label: 'Photographs and documents', type: 'files', optional: true }],
-    onSubmit: ({ report, files }) => (store.update('activities', a.id, { report, files }), toast.success('Report saved')),
+    send: BACKEND ? ({ report, files }) => saveReport(a.id, report, files) : undefined,
+    onSubmit: ({ report, files }) => (BACKEND || store.update('activities', a.id, { report, files }), toast.success('Report saved')),
   })
 
 export function openAcademicForm(d?: AcademicDate, date?: string) {
@@ -190,7 +206,12 @@ export function openAcademicForm(d?: AcademicDate, date?: string) {
       { name: 'date', label: 'Date', type: 'date', half: true },
       { name: 'end', label: 'Last day', type: 'date', half: true, optional: true },
     ],
+    send: BACKEND ? async (v) => void (v.id = await saveDate({ ...v, end: v.end || null }, d?.id)) : undefined,
     onSubmit: (v) => {
+      if (BACKEND) {
+        if (!d) emailEvent(v.id)
+        return void toast.success(d ? 'Date saved' : 'Date added to the calendar')
+      }
       const row = { ...(v as Omit<AcademicDate, 'id'>), end: v.end > v.date ? v.end : '' }
       if (d) store.update('academic', d.id, row)
       else emailEvent(store.add('academic', row).id)
@@ -239,7 +260,7 @@ export function openReminderForm(by: string, r?: Reminder, values?: Partial<Remi
 export function openFundingForm(f?: Funding) {
   openForm({
     title: f ? 'Edit funding' : 'Add funding',
-    description: f ? undefined : 'Students are notified. They see the details and apply on the link you add.',
+    description: f ? undefined : BACKEND ? 'Students see the details and apply on the link you add.' : 'Students are notified. They see the details and apply on the link you add.',
     submitLabel: f ? 'Save funding' : 'Add funding',
     values: f ? { ...f, ownerId: f.ownerId || 'none' } : { type: 'IEEE Grant', deadline: fromToday(30), ownerId: 'none' },
     fields: [
@@ -252,7 +273,9 @@ export function openFundingForm(f?: Funding) {
       { name: 'link', label: 'Link to apply', type: 'url', optional: true },
       { name: 'ownerId', label: 'Handled by', type: 'select', options: [{ value: 'none', label: 'Not assigned' }, ...studentOptions()] },
     ],
+    send: BACKEND ? (v) => change(f ? 'PUT' : 'POST', f ? `/funding/${f.id}` : '/funding', { ...v, ownerId: v.ownerId === 'none' ? null : v.ownerId }) : undefined,
     onSubmit: (v) => {
+      if (BACKEND) return void toast.success(f ? 'Funding saved' : 'Funding added')
       const row = { ...v, ownerId: v.ownerId === 'none' ? '' : v.ownerId }
       if (f) store.update('funding', f.id, row)
       else {
@@ -268,12 +291,14 @@ export const openReceiptForm = (f: Funding) =>
   openForm({
     title: 'Record money received', submitLabel: 'Save', values: { received: f.received || f.amount },
     fields: [{ name: 'received', label: 'Amount received in rupees', type: 'number' }],
-    onSubmit: ({ received }) => (store.update('funding', f.id, { received }), toast.success('Receipt recorded')),
+    send: BACKEND ? ({ received }) => change('PUT', `/funding/${f.id}/received`, { received }) : undefined,
+    onSubmit: ({ received }) => (BACKEND || store.update('funding', f.id, { received }), toast.success('Receipt recorded')),
   })
 
 export const openSpendingForm = (f: Funding) =>
   openForm({
     title: `Spending from ${f.title}`, submitLabel: 'Add entry', values: { date: today() },
     fields: [{ name: 'head', label: 'Spent on' }, { name: 'amount', label: 'Amount in rupees', type: 'number', half: true }, { name: 'date', label: 'Date', type: 'date', half: true }],
-    onSubmit: ({ head, amount, date }) => (store.update('funding', f.id, (x) => ({ spending: [...x.spending, { id: uid('z'), head, amount, date }] })), toast.success('Spending recorded')),
+    send: BACKEND ? ({ head, amount, date }) => change('POST', `/funding/${f.id}/spending`, { head, amount, date }) : undefined,
+    onSubmit: ({ head, amount, date }) => (BACKEND || store.update('funding', f.id, (x) => ({ spending: [...x.spending, { id: uid('z'), head, amount, date }] })), toast.success('Spending recorded')),
   })

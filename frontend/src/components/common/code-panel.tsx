@@ -14,18 +14,22 @@ interface Props {
   total: number
   /** How many have not marked their attendance yet. */
   waiting: number
-  onNewCode: () => void
-  onEnd: () => void
+  /** Both may resolve to false when the backend refused, after saying why. */
+  onNewCode: () => unknown
+  onEnd: () => unknown
   action?: ReactNode
 }
 
 /** Open attendance: the code to tell members, and how many are in. Used for sessions and for events. */
 export function CodePanel({ title, description, code, present, total, waiting, onNewCode, onEnd, action }: Props) {
+  const run = async (action: () => unknown, done: string) => {
+    if ((await action()) !== false) toast.success(done)
+  }
   const end = () =>
     confirmAction({
       title: 'End the attendance session?', confirmLabel: 'End session',
       body: `The code stops working.${waiting ? ` ${plural(waiting, 'member')} who did not mark their attendance will be marked absent.` : ''} You can still change anyone's attendance.`,
-      onConfirm: () => (onEnd(), toast.success('Attendance session ended')),
+      onConfirm: () => run(onEnd, 'Attendance session ended'),
     })
   return (
     <Panel title={title} description={description} action={action}>
@@ -36,7 +40,7 @@ export function CodePanel({ title, description, code, present, total, waiting, o
           <p className="mt-2 font-medium" aria-live="polite">{present} of {total} present</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={() => (onNewCode(), toast.success('New code ready. The earlier one no longer works.'))}><RefreshCw />New code</Button>
+          <Button size="sm" variant="outline" onClick={() => run(onNewCode, 'New code ready. The earlier one no longer works.')}><RefreshCw />New code</Button>
           <Button size="sm" onClick={end}>End session</Button>
         </div>
       </div>

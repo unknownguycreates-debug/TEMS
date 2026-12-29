@@ -2,6 +2,7 @@ import { Camera } from 'lucide-react'
 import { useRef } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { messageOf } from '@/lib/api'
 
 const WIDTH = 360
 const HEIGHT = 450
@@ -23,22 +24,31 @@ async function toPortrait(file: File) {
   return canvas.toDataURL('image/jpeg', 0.85)
 }
 
-export function PhotoUpload({ photo, onChange }: { photo: string; onChange: (photo: string) => void }) {
+export function PhotoUpload({ photo, onChange }: { photo: string; onChange: (photo: string) => unknown }) {
   const input = useRef<HTMLInputElement>(null)
   const take = async (file?: File) => {
     if (!file) return
+    let portrait: string
     try {
-      onChange(await toPortrait(file))
-      toast.success('Photo saved')
+      portrait = await toPortrait(file)
     } catch {
-      toast.error('That file could not be read as a photo. Try a JPG or PNG.')
+      return void toast.error('That file could not be read as a photo. Try a JPG or PNG.')
+    }
+    await save(portrait, 'Photo saved')
+  }
+  const save = async (next: string, done: string) => {
+    try {
+      await onChange(next)
+      toast.success(done)
+    } catch (e) {
+      toast.error(messageOf(e))
     }
   }
   return (
     <div className="grid gap-1">
       <input ref={input} type="file" accept="image/*" aria-label="Profile photo" className="sr-only" tabIndex={-1} onChange={(e) => (take(e.target.files?.[0]), (e.target.value = ''))} />
       <Button size="sm" variant="outline" onClick={() => input.current?.click()}><Camera />{photo ? 'Change photo' : 'Add photo'}</Button>
-      {photo && <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={() => (onChange(''), toast.success('Photo removed'))}>Remove photo</Button>}
+      {photo && <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={() => save('', 'Photo removed')}>Remove photo</Button>}
     </div>
   )
 }

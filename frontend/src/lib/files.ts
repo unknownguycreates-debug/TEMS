@@ -1,4 +1,5 @@
 import { toast } from 'sonner'
+import { BACKEND } from '@/lib/api'
 import { uid } from '@/lib/format'
 import type { FileRef } from '@/types'
 
@@ -46,7 +47,14 @@ export async function saveFiles(list: Iterable<File>, limitMb = RECORD_LIMIT_MB)
   return saved
 }
 
-export const readFile = async ({ id }: FileRef) => (id ? run<Blob | undefined>('readonly', (files) => files.get(id)) : undefined)
+/** Files kept by the backend have a UUID. Those kept in this browser do not. */
+export const isServerFile = (id?: string) => BACKEND && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id ?? '')
+
+export const readFile = async ({ id }: FileRef) => {
+  if (!isServerFile(id)) return id ? run<Blob | undefined>('readonly', (files) => files.get(id)) : undefined
+  const response = await fetch(`/api/files/${id}`)
+  return response.ok ? response.blob() : undefined
+}
 
 export const canPreview = ({ id, type = '' }: FileRef) => !!id && (/^(video|audio)\//.test(type) || (type.startsWith('image/') && VIEWABLE.includes(type)))
 

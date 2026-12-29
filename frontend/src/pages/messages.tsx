@@ -1,5 +1,5 @@
 import { format } from 'date-fns'
-import { ArrowLeft, Link2, MessagesSquare, Paperclip, Search, Send, X } from 'lucide-react'
+import { Archive, ArrowLeft, Award, Banknote, CalendarCheck, ChevronRight, Link2, ListChecks, MessagesSquare, Paperclip, Search, Send, X } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom'
 import { EmptyState, PageHeader, Person, PersonAvatar } from '@/components/common/blocks'
@@ -20,6 +20,28 @@ import { store, useCurrentUser, useDB, useStudentLookup } from '@/store/store'
 import type { FileRef, Student } from '@/types'
 
 const time = (iso: string) => format(new Date(iso), 'd MMM, h:mm a')
+
+const RECORD_KINDS = [
+  { path: '/activities/', name: 'Activity', icon: CalendarCheck },
+  { path: '/tasks/', name: 'Task', icon: ListChecks },
+  { path: '/funding/', name: 'Funding', icon: Banknote },
+  { path: '/locker/', name: 'Opportunity', icon: Archive },
+  { path: '/members/', name: 'Achievement', icon: Award },
+]
+
+/** The record a message is about: what kind it is, and its title on up to two lines. */
+function RecordSummary({ record }: { record: { label: string; to: string } }) {
+  const { name, icon: Icon } = RECORD_KINDS.find((k) => record.to.startsWith(k.path)) ?? { name: 'Record', icon: Link2 }
+  return (
+    <>
+      <span className="bg-primary text-primary-foreground flex size-10 shrink-0 items-center justify-center rounded-md"><Icon className="size-5" aria-hidden /></span>
+      <span className="min-w-0 flex-1">
+        <span className="text-muted-foreground block text-[13px]">{name}</span>
+        <span className="text-foreground line-clamp-2 font-semibold break-words">{record.label}</span>
+      </span>
+    </>
+  )
+}
 
 export default function Messages() {
   const { id } = useParams()
@@ -145,7 +167,7 @@ function Conversation({ student }: { student: Student }) {
                 <div className={cn('rounded-lg px-3.5 py-2.5', mine ? 'bg-primary text-primary-foreground' : 'bg-muted')}>
                   {!!m.files?.length && <ChatFiles files={m.files} />}
                   {m.body && <p className={cn('break-words whitespace-pre-wrap', m.files?.length && 'mt-2')}>{m.body}</p>}
-                  {m.link && <Link to={m.link.to} className={cn('mt-2 flex items-center gap-1.5 border-t pt-2 font-medium underline underline-offset-2', mine ? 'border-white/30' : 'text-primary')}><Link2 className="size-4 shrink-0" aria-hidden />{m.link.label}</Link>}
+                  {m.link && <Link to={m.link.to} className={cn('bg-card hover:bg-accent focus-visible:ring-ring flex min-w-56 items-center gap-3 rounded-md border p-2.5 outline-none focus-visible:ring-2 focus-visible:ring-offset-2', (m.body || !!m.files?.length) && 'mt-2.5')}><RecordSummary record={m.link} /><ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden /></Link>}
                 </div>
                 <p className="text-muted-foreground mt-1 text-xs"><span className="sr-only">{mine ? 'You, ' : `${manages ? student.name : advisor.name}, `}</span>{time(m.date)}{mine && i === messages.length - 1 && (m.read ? '. Read' : '. Not read yet')}</p>
               </div>
@@ -162,7 +184,12 @@ function Conversation({ student }: { student: Student }) {
         onDrop={(e) => (e.preventDefault(), setOver(false), addFiles(Array.from(e.dataTransfer.files)))}
       >
         <AttachedFiles files={files} onRemove={(i) => setFiles(files.filter((_, k) => k !== i))} className="mb-2 max-h-32 overflow-y-auto" />
-        {link && <div className="bg-secondary mb-2 flex items-center gap-2 rounded-md px-3 py-1.5 text-[13px]"><Link2 className="size-4 shrink-0" aria-hidden /><span className="min-w-0 flex-1 truncate font-medium">{link.label}</span><Button type="button" variant="ghost" size="icon-xs" aria-label="Remove link" onClick={() => attach('')}><X /></Button></div>}
+        {link && (
+          <div className="bg-secondary border-primary mb-2 flex items-center gap-3 rounded-md border border-l-4 p-2.5">
+            <RecordSummary record={link} />
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove ${link.label} from this message`} onClick={() => attach('')}><X /></Button>
+          </div>
+        )}
         <Textarea aria-label="Message" placeholder="Write a message" rows={2} maxLength={1000} className="max-h-32 min-h-16 resize-none" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKeyDown} onPaste={(e) => e.clipboardData.files.length > 0 && (e.preventDefault(), addFiles(Array.from(e.clipboardData.files)))} />
         <div className="mt-2 flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">

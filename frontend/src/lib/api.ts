@@ -13,12 +13,14 @@ const cookie = (name: string) => document.cookie.split('; ').find((c) => c.start
 
 /** Sends one request. A refusal becomes an ApiError with a message that can be shown as it is. */
 export async function api<T = void>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
+  // A file upload sets its own content type.
+  const form = body instanceof FormData
   let response: Response
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': decodeURIComponent(cookie('XSRF-TOKEN')) },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { ...(!form && { 'Content-Type': 'application/json' }), 'X-XSRF-TOKEN': decodeURIComponent(cookie('XSRF-TOKEN')) },
+      body: body === undefined ? undefined : form ? body : JSON.stringify(body),
     })
   } catch {
     throw new ApiError(0, 'The portal could not be reached. Check your connection and try again.')

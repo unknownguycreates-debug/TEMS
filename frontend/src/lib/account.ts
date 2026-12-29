@@ -1,8 +1,9 @@
 import { toast } from 'sonner'
 import { openForm } from '@/components/common/dialogs'
 import { api, ApiError } from '@/lib/api'
+import { loadRecords } from '@/lib/records'
 import { setPeople, signIn, signOut, store } from '@/store/store'
-import type { Staff, Student } from '@/types'
+import type { Position, Staff, Student } from '@/types'
 
 /** Logins and member profiles that live in the backend. */
 
@@ -12,8 +13,8 @@ interface Me {
   name: string
 }
 interface People {
-  staff: (Omit<Staff, 'photo'> & { role: Me['role'] })[]
-  students: Omit<Student, 'photo'>[]
+  staff: (Staff & { role: Me['role'] })[]
+  students: Student[]
 }
 
 /** Runs a request for a signed-in person. When the login has ended, the sign-in page opens. */
@@ -27,10 +28,11 @@ async function signedIn<T>(request: Promise<T>) {
 }
 
 export async function loadPeople() {
-  const { staff, students } = await signedIn(api<People>('GET', '/people'))
+  const [{ staff, students }, positions] = await signedIn(Promise.all([api<People>('GET', '/people'), api<Position[]>('GET', '/positions')]))
   // The Faculty Advisor comes first, because students write to the first one.
   const ordered = [...staff].sort((a, b) => Number(b.role === 'FACULTY') - Number(a.role === 'FACULTY'))
-  setPeople(ordered.map((s) => ({ ...s, photo: '' })), students.map((s) => ({ ...s, photo: '', account: s.account ?? undefined })))
+  setPeople(ordered, students.map((s) => ({ ...s, account: s.account ?? undefined })), positions)
+  await signedIn(loadRecords())
 }
 
 async function enter(me: Me) {
@@ -93,5 +95,20 @@ export async function saveOwnDetails(v: Pick<Student, 'email' | 'phone' | 'about
 export const inviteAgain = (id: string) => signedIn(api('POST', `/students/${id}/invite`))
 export async function setLoginActive(id: string, active: boolean) {
   await signedIn(api('PUT', `/students/${id}/active`, { active }))
+  await loadPeople()
+}
+
+/** Sets a photo from the data URL the upload button makes, or removes it when empty. Without a student id it is one's own. */
+export async function savePhoto(photo: string, studentId?: string) {
+  const path = studentId ? `/students/${studentId}/photo` : '/me/photo'
+  if (photo) {
+    const form = new FormData()
+    form.append('photo', await (await fetch(photo)).blob(), 'photo.jpg')
+    await signedIn(api('PUT', path, form))
+  } else await signedIn(api('DELETE', path))
+  await loadPeople()
+}
+export async function savePosition(studentId: string, positionId: string | null, since: string) {
+  await signedIn(api('PUT', `/students/${studentId}/position`, { positionId, since }))
   await loadPeople()
 }

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { openAttendanceForm } from '@/lib/attendance'
 import { fmtShort, fmtTime, isUpcoming, relativeDay, useAcademicYear } from '@/lib/dates'
 import { isEligible } from '@/lib/eligibility'
+import { eventTasksFor, isLate } from '@/lib/events'
 import { recordOf } from '@/lib/metrics'
 import { isOpen } from '@/lib/opportunities'
 import { openAchievementForm } from '@/lib/record-forms'
@@ -23,7 +24,10 @@ export default function StudentDashboard({ me }: { me: Student }) {
   const record = recordOf(me.id, db, inYear)
   const open = db.activities.filter((a) => a.status === 'Approved' && isUpcoming(a.date)).sort((a, b) => a.date.localeCompare(b.date))
   const achievements = db.achievements.filter((a) => a.studentId === me.id).sort((a, b) => b.date.localeCompare(a.date))
-  const tasks = db.tasks.filter((t) => t.studentId === me.id && t.status !== 'Done').sort((a, b) => a.due.localeCompare(b.due))
+  const tasks = [
+    ...db.tasks.filter((t) => t.studentId === me.id).map((t) => ({ ...t, detail: '', to: `/tasks/${t.id}`, late: isOverdue(t) })),
+    ...eventTasksFor(db, { id: me.id, manages: false }).map((t) => ({ ...t, detail: `${t.activity.title}. `, to: `/events/${t.event.id}/tasks`, late: isLate(t) })),
+  ].filter((t) => t.status !== 'Done').sort((a, b) => a.due.localeCompare(b.due))
   const opportunities = db.opportunities.filter((o) => isOpen(o) && isEligible(o, me) && !o.applicants.some((a) => a.studentId === me.id))
   const unread = items.filter((n) => !isRead(n))
   return (
@@ -38,7 +42,7 @@ export default function StudentDashboard({ me }: { me: Student }) {
       <StatStrip stats={[{ label: 'Activities conducted', value: record.conducted, to: '/activities' }, { label: 'Activities attended', value: record.attended, to: '/activities' }, { label: 'Verified achievements', value: record.achievements, to: '/achievements' }, { label: 'Unread notifications', value: unread.length, to: '/reminders' }]} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <Panel title="My tasks" action={<PanelLink to="/tasks">Open board</PanelLink>} className="lg:col-span-3" flush>
-          <RowList rows={tasks.slice(0, 5)} empty="No open tasks." render={(t) => ({ to: `/tasks/${t.id}`, title: t.title, detail: `Due ${fmtShort(t.due)}, ${relativeDay(t.due).toLowerCase()}`, aside: <StatusBadge status={isOverdue(t) ? 'Overdue' : t.status} /> })} />
+          <RowList rows={tasks.slice(0, 5)} empty="No open tasks." render={(t) => ({ to: t.to, title: t.title, detail: `${t.detail}Due ${fmtShort(t.due)}, ${relativeDay(t.due).toLowerCase()}`, aside: <StatusBadge status={t.late ? 'Overdue' : t.status} /> })} />
         </Panel>
         <Panel title="Opportunities for you" action={<PanelLink to="/locker">Open locker</PanelLink>} className="lg:col-span-2" flush>
           <RowList rows={opportunities.slice(0, 5)} empty="Nothing new to apply for." render={(o) => ({ to: `/locker/${o.id}`, title: o.title, detail: o.provider, aside: <span className="text-muted-foreground text-[13px]">{o.deadline ? relativeDay(o.deadline) : 'Open'}</span> })} />

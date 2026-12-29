@@ -1,13 +1,17 @@
 import { toast } from 'sonner'
 import { openForm } from '@/components/common/dialogs'
 import { Button } from '@/components/ui/button'
+import { BACKEND } from '@/lib/api'
+import { act } from '@/lib/records'
 import { store } from '@/store/store'
 import type { Achievement } from '@/types'
 
-const decide = (a: Achievement, status: 'Verified' | 'Rejected', remark: string) => {
+const decide = async (a: Achievement, status: 'Verified' | 'Rejected', remark: string) => {
+  const done = status === 'Verified' ? 'Achievement verified' : 'Sent back to the student'
+  if (BACKEND) return void act('PUT', `/achievements/${a.id}/decision`, done, { verified: status === 'Verified', remark })
   store.update('achievements', a.id, { status, remark })
   store.notify({ title: status === 'Verified' ? 'Achievement verified' : 'Achievement needs changes', body: `${a.title}. ${remark}`, audience: a.studentId, link: '/achievements' })
-  toast.success(status === 'Verified' ? 'Achievement verified' : 'Sent back to the student')
+  toast.success(done)
 }
 
 export function VerifyActions({ achievement: a }: { achievement: Achievement }) {
