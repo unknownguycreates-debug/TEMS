@@ -3,6 +3,9 @@ package org.tems;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
@@ -15,6 +18,7 @@ import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,7 +34,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.tems.Browser.Answer;
 import tools.jackson.databind.JsonNode;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "tems.send-emails=false")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"tems.send-emails=false", "tems.files-dir=target/test-files"})
 @ActiveProfiles("local")
 class AccountsTest {
     private static final String PASSWORD = "tems-local-123";
@@ -127,13 +131,28 @@ class AccountsTest {
     }
 
     @Test
-    void givesASignedInDeviceANewSession() {
-        var browser = new Browser(port);
-        browser.login("ishita@tems.local", PASSWORD);
-        String first = browser.cookie("TEMS_SESSION");
-        browser.login("ishita@tems.local", PASSWORD);
-        assertThat(first).isNotEmpty();
-        assertThat(browser.cookie("TEMS_SESSION")).isNotEqualTo(first);
+    void refusesACopiedTokenAfterSignOut() {
+        var browser = signedIn("ishita@tems.local", PASSWORD);
+        var other = signedIn("ishita@tems.local", PASSWORD);
+        var thief = new Browser(port);
+        thief.setCookie("TEMS_TOKEN", browser.cookie("TEMS_TOKEN"));
+        assertThat(thief.get("/api/people").status()).isEqualTo(200);
+
+        browser.post("/api/auth/logout", null);
+        assertThat(thief.get("/api/people").status()).isEqualTo(401);
+        assertThat(other.get("/api/people").status()).as("the other device stays signed in").isEqualTo(200);
+    }
+
+    @Test
+    void refusesAChangedOrExpiredToken() {
+        var browser = signedIn("ishita@tems.local", PASSWORD);
+        String[] parts = browser.cookie("TEMS_TOKEN").split("\\.");
+        var forger = new Browser(port);
+        forger.setCookie("TEMS_TOKEN", parts[0] + "." + parts[1] + "." + new StringBuilder(parts[2]).reverse());
+        assertThat(forger.get("/api/people").status()).isEqualTo(401);
+
+        clock.ahead = Duration.ofDays(15);
+        assertThat(browser.get("/api/people").status()).isEqualTo(401);
     }
 
     @Test
@@ -313,5 +332,218 @@ class AccountsTest {
         assertThat(browser.login(member.email(), "a good password").status()).isEqualTo(400);
         advisor().put(path, Map.of("active", true));
         assertThat(browser.login(member.email(), "a good password").status()).isEqualTo(200);
+    }
+
+    private static byte[] picture(int width, int height) throws IOException {
+        var out = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB), "png", out);
+        return out.toByteArray();
+    }
+
+    private String photoOf(String studentId) {
+        return advisor().get("/api/people").body().path("students").valueStream()
+                .filter(s -> s.path("id").asString().equals(studentId)).findFirst().orElseThrow().path("photo").asString();
+    }
+
+    @Test
+    void savesAPhotoSmallerAndRemovesTheOldOne() throws IOException {
+        var member = addMember();
+        setPassword(linkFor(member.email()), "a good password");
+        var browser = signedIn(member.email(), "a good password");
+
+        assertThat(browser.upload("/api/me/photo", picture(1200, 1500)).status()).isEqualTo(204);
+        String first = photoOf(member.id());
+        var saved = ImageIO.read(new ByteArrayInputStream(browser.download(first)));
+        assertThat(saved.getWidth()).isEqualTo(360);
+        assertThat(saved.getHeight()).isEqualTo(450);
+        assertThat(new Browser(port).download(first)).as("not without a login").isEmpty();
+
+        assertThat(advisor().upload("/api/students/" + member.id() + "/photo", picture(100, 100)).status()).isEqualTo(204);
+        assertThat(photoOf(member.id())).isNotEqualTo(first);
+        assertThat(browser.download(first)).isEmpty();
+        assertThat(browser.delete("/api/me/photo").status()).isEqualTo(204);
+        assertThat(photoOf(member.id())).isEmpty();
+    }
+
+    @Test
+    void refusesAPhotoThatIsNotAPictureOrNotYours() throws IOException {
+        var member = addMember();
+        var student = signedIn("ishita@tems.local", PASSWORD);
+        assertThat(student.upload("/api/me/photo", "<script>alert(1)</script>".getBytes()).status()).isEqualTo(400);
+        assertThat(student.upload("/api/students/" + member.id() + "/photo", picture(10, 10)).status()).isEqualTo(403);
+        assertThat(student.delete("/api/students/" + member.id() + "/photo").status()).isEqualTo(403);
+    }
+
+    private JsonNode position(String name) {
+        return advisor().get("/api/positions").body().valueStream().filter(p -> p.path("name").asString().equals(name)).findFirst().orElseThrow();
+    }
+
+    private Answer give(String studentId, String positionId, String since) {
+        var body = new HashMap<String, Object>(Map.of("since", since));
+        body.put("positionId", positionId);
+        return advisor().put("/api/students/" + studentId + "/position", body);
+    }
+
+    @Test
+    void movesAPositionAndKeepsEarlierHolders() {
+        var first = addMember();
+        var second = addMember();
+        String chair = position("Chairperson").path("id").asString();
+        String secretary = position("Secretary").path("id").asString();
+
+        assertThat(give(first.id(), chair, "2026-01-01").status()).isEqualTo(204);
+        assertThat(give(second.id(), chair, "2025-01-01").status()).as("before the current term").isEqualTo(400);
+        assertThat(give(second.id(), chair, "2026-06-01").status()).isEqualTo(204);
+        assertThat(position("Chairperson").path("holderId").asString()).isEqualTo(second.id());
+        assertThat(position("Chairperson").path("history").path(0).path("studentId").asString()).isEqualTo(first.id());
+
+        // One member holds one position at a time.
+        assertThat(give(second.id(), secretary, "2026-07-01").status()).isEqualTo(204);
+        assertThat(position("Chairperson").path("holderId").asString()).isEmpty();
+        assertThat(position("Secretary").path("holderId").asString()).isEqualTo(second.id());
+        assertThat(give(second.id(), null, "2026-08-01").status()).isEqualTo(204);
+        assertThat(position("Secretary").path("holderId").asString()).isEmpty();
+
+        var student = signedIn("ishita@tems.local", PASSWORD);
+        assertThat(student.get("/api/positions").status()).isEqualTo(200);
+        assertThat(student.put("/api/students/" + first.id() + "/position", Map.of("since", "2026-09-01")).status()).isEqualTo(403);
+    }
+
+    private Browser newStudent() {
+        var member = addMember();
+        setPassword(linkFor(member.email()), "a good password");
+        return signedIn(member.email(), "a good password");
+    }
+
+    private static String myId(Browser browser) {
+        return browser.get("/api/auth/me").body().path("user").path("id").asString();
+    }
+
+    private static JsonNode record(Browser browser, String path, String title) {
+        return browser.get(path).body().valueStream().filter(r -> r.path("title").asString().equals(title)).findFirst().orElse(null);
+    }
+
+    private static Map<String, Object> achievement(String title, String file) {
+        return Map.of("type", "Award", "title", title, "issuer", "IEEE", "date", "2026-01-01", "description", "", "evidence", List.of(file));
+    }
+
+    @Test
+    void verifiesAnAchievementAndKeepsItsEvidencePrivate() {
+        var owner = newStudent();
+        var other = newStudent();
+        String file = owner.file("proof.pdf", "%PDF-1.4 proof");
+        assertThat(other.post("/api/achievements", achievement("Stolen", file)).status()).as("someone else's upload").isEqualTo(400);
+        assertThat(owner.post("/api/achievements", achievement("Best paper", file)).status()).isEqualTo(204);
+        String id = record(owner, "/api/achievements", "Best paper").path("id").asString();
+
+        assertThat(record(other, "/api/achievements", "Best paper")).isNull();
+        assertThat(other.download("/api/files/" + file)).isEmpty();
+        assertThat(owner.download("/api/files/" + file)).isNotEmpty();
+        assertThat(advisor().download("/api/files/" + file)).isNotEmpty();
+        var decision = Map.of("verified", true, "remark", "Checked");
+        assertThat(owner.put("/api/achievements/" + id + "/decision", decision).status()).isEqualTo(403);
+        assertThat(other.delete("/api/achievements/" + id).status()).isEqualTo(403);
+        assertThat(advisor().put("/api/achievements/" + id + "/decision", decision).status()).isEqualTo(204);
+
+        var seen = record(other, "/api/achievements", "Best paper");
+        assertThat(seen.path("evidence")).isEmpty();
+        assertThat(seen.path("remark").asString()).isEmpty();
+        assertThat(owner.put("/api/achievements/" + id, achievement("Changed", file)).status()).isEqualTo(400);
+        assertThat(owner.delete("/api/achievements/" + id).status()).isEqualTo(400);
+    }
+
+    private static Map<String, Object> activity(String title, int seats, String date) {
+        return Map.of("title", title, "category", "Workshop", "description", "About it", "date", date, "time", "10:00", "venue", "", "seats", seats, "conductedBy", List.of());
+    }
+
+    @Test
+    void takesAnActivityFromProposalToFeedback() {
+        var proposer = newStudent();
+        var other = newStudent();
+        var advisor = advisor();
+        String today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).toString();
+        String id = proposer.post("/api/activities", activity("Robot day", 1, today)).body().path("id").asString();
+        String path = "/api/activities/" + id;
+        assertThat(record(proposer, "/api/activities", "Robot day").path("status").asString()).isEqualTo("Proposed");
+        assertThat(other.put(path, activity("Mine now", 1, today)).status()).isEqualTo(403);
+        assertThat(other.post(path + "/participants", Map.of()).status()).isEqualTo(400);
+        assertThat(proposer.put(path + "/decision", Map.of("approved", true, "remark", "")).status()).isEqualTo(403);
+
+        assertThat(advisor.put(path + "/decision", Map.of("approved", false, "remark", "Add a venue")).status()).isEqualTo(204);
+        assertThat(record(other, "/api/activities", "Robot day")).isNull();
+        assertThat(proposer.put(path, activity("Robot day", 1, today)).status()).isEqualTo(204);
+        assertThat(advisor.put(path + "/decision", Map.of("approved", true, "remark", "")).status()).isEqualTo(204);
+        assertThat(proposer.delete(path).status()).as("approved").isEqualTo(403);
+
+        assertThat(other.post(path + "/participants", Map.of()).status()).isEqualTo(204);
+        assertThat(proposer.post(path + "/participants", Map.of()).status()).as("full").isEqualTo(400);
+        assertThat(proposer.delete(path + "/participants/" + myId(other)).status()).isEqualTo(403);
+
+        var line = Map.of("head", "Snacks", "planned", 500, "actual", 0);
+        assertThat(other.post(path + "/budget", line).status()).isEqualTo(403);
+        assertThat(advisor.post(path + "/budget", line).status()).isEqualTo(204);
+        assertThat(record(advisor, "/api/activities", "Robot day").path("budget")).hasSize(1);
+        assertThat(record(other, "/api/activities", "Robot day").path("budget")).isEmpty();
+
+        var rating = Map.of("rating", 5, "comment", "Good");
+        assertThat(advisor.put(path + "/complete", null).status()).isEqualTo(204);
+        assertThat(other.put(path + "/feedback", rating).status()).as("not marked present").isEqualTo(403);
+        assertThat(advisor.put(path + "/participants/" + myId(other), Map.of("attendance", "Present")).status()).isEqualTo(204);
+        assertThat(other.put(path + "/feedback", rating).status()).isEqualTo(204);
+        assertThat(record(proposer, "/api/activities", "Robot day").path("feedback")).isEmpty();
+        assertThat(record(advisor, "/api/activities", "Robot day").path("feedback")).hasSize(1);
+
+        String file = advisor.file("report.pdf", "%PDF-1.4 report");
+        assertThat(advisor.put(path + "/report", Map.of("report", "It went well", "files", List.of(file))).status()).isEqualTo(204);
+        assertThat(other.download("/api/files/" + file)).isNotEmpty();
+        assertThat(advisor.delete(path).status()).isEqualTo(204);
+        assertThat(other.download("/api/files/" + file)).isEmpty();
+    }
+
+    @Test
+    void refusesAnEarlyCompletionAndDownloadsUnknownFilesInsteadOfShowingThem() {
+        var advisor = advisor();
+        String id = advisor.post("/api/activities", activity("Later", 10, "2099-01-01")).body().path("id").asString();
+        assertThat(advisor.put("/api/activities/" + id + "/complete", null).status()).isEqualTo(400);
+        var student = newStudent();
+        String file = student.file("page.pdf", "<html><script>alert(1)</script></html>");
+        assertThat(jdbc.sql("select type from files where id = ?::uuid").param(file).query(String.class).single()).isEqualTo("application/octet-stream");
+    }
+
+    @Test
+    void letsOnlyTheFacultyAdvisorAndHodChangeTheCalendar() {
+        var student = newStudent();
+        var date = new HashMap<String, Object>(Map.of("title", "Sports week", "kind", "Holiday", "date", "2026-02-01", "end", "2026-02-05"));
+        assertThat(student.post("/api/academic", date).status()).isEqualTo(403);
+        String id = advisor().post("/api/academic", date).body().path("id").asString();
+        assertThat(record(student, "/api/academic", "Sports week").path("end").asString()).isEqualTo("2026-02-05");
+        assertThat(student.delete("/api/academic/" + id).status()).isEqualTo(403);
+        assertThat(advisor().delete("/api/academic/" + id).status()).isEqualTo(204);
+    }
+
+    @Test
+    void hidesTheBranchMoneyFromStudents() {
+        var student = newStudent();
+        var advisor = advisor();
+        var funding = new HashMap<String, Object>(Map.of("title", "Travel grant", "provider", "IEEE", "type", "IEEE Grant", "amount", 10000,
+                "eligibility", "Members", "link", "https://ieee.org/apply", "deadline", "2099-01-01"));
+        assertThat(student.post("/api/funding", funding).status()).isEqualTo(403);
+        String path = "/api/funding/" + advisor.post("/api/funding", funding).body().path("id").asString();
+        assertThat(advisor.put(path + "/status", Map.of("status", "Approved")).status()).as("not applied yet").isEqualTo(400);
+        assertThat(advisor.put(path + "/received", Map.of("received", 9000)).status()).isEqualTo(400);
+        advisor.put(path + "/status", Map.of("status", "Applied"));
+        advisor.put(path + "/status", Map.of("status", "Approved"));
+        var spend = Map.of("head", "Tickets", "amount", 100, "date", "2026-01-01");
+        assertThat(advisor.post(path + "/spending", spend).status()).as("nothing received").isEqualTo(400);
+        assertThat(advisor.put(path + "/received", Map.of("received", 9000)).status()).isEqualTo(204);
+        assertThat(advisor.post(path + "/spending", spend).status()).isEqualTo(204);
+
+        var seen = record(student, "/api/funding", "Travel grant");
+        assertThat(seen.path("status").asString()).isEqualTo("Closed");
+        assertThat(seen.path("received").asInt()).isZero();
+        assertThat(seen.path("spending")).isEmpty();
+        assertThat(record(advisor, "/api/funding", "Travel grant").path("spending")).hasSize(1);
+        funding.put("link", "javascript:alert(1)");
+        assertThat(advisor.put(path, funding).status()).isEqualTo(400);
     }
 }
