@@ -51,6 +51,29 @@ public class NotificationService {
         }
     }
 
+    /** A line under the bell for one student. */
+    public void tellStudent(UUID studentId, String title, String body, String link) {
+        jdbc.sql("insert into notifications (id, user_id, title, body, link, at) select ?, s.user_id, ?, ?, ?, ? from students s where s.id = ?")
+                .params(UUID.randomUUID(), title, body, link, OffsetDateTime.now(clock), studentId).update();
+    }
+
+    /** A line under the bell for every student, without an email. */
+    public void showStudents(String title, String body, String link) {
+        jdbc.sql("select s.id from students s join users u on u.id = s.user_id where u.active").query(UUID.class).list()
+                .forEach(student -> tellStudent(student, title, body, link));
+    }
+
+    /** A line under the bell for the Faculty Advisor and HOD. */
+    public void tellManagers(String title, String body, String link) {
+        jdbc.sql("select id from users where role <> 'STUDENT' and active").query(UUID.class).list()
+                .forEach(user -> jdbc.sql("insert into notifications (id, user_id, title, body, link, at) values (?, ?, ?, ?, ?, ?)")
+                        .params(UUID.randomUUID(), user, title, body, link, OffsetDateTime.now(clock)).update());
+    }
+
+    public String nameOf(UUID studentId) {
+        return jdbc.sql("select name from students where id = ?").param(studentId).query(String.class).single();
+    }
+
     /** The newest of this person's own notifications. */
     @Transactional(readOnly = true)
     public List<NotificationResponse> mine(Viewer viewer) {

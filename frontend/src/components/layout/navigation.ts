@@ -28,5 +28,5 @@ const EVENTS = item('/events', 'Event Dashboards', PanelsTopLeft)
 
 /** Every member student sees the same areas. Event dashboards appear only for those on the team of an open event. */
 export const navigationFor = (user: CurrentUser, db: Database) =>
-  user.student ? [DASHBOARD, PROFILE, ...(eventsFor(db, user).length ? [EVENTS] : []), ...SHARED] : [DASHBOARD, EVENTS, ...SHARED]
+  user.student ? [DASHBOARD, PROFILE, ...(eventsFor(db, user).length ? [EVENTS] : []), ...SHARED] : [DASHBOARD, EVENTS, ...SHARED.filter((n) => user.chats || n.to !== '/messages')]
 export const allNavItems = (user: CurrentUser, db: Database) => (user.student ? navigationFor(user, db) : [...navigationFor(user, db), PROFILE])

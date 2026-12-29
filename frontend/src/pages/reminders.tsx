@@ -1,6 +1,9 @@
 import { formatDistanceToNow } from 'date-fns'
 import { BellOff, Mail, Plus } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
+import { api, BACKEND, messageOf } from '@/lib/api'
 import { EmptyState, PageHeader, Panel } from '@/components/common/blocks'
 import { RecordActions, removeRecord } from '@/components/common/record-actions'
 import { Button } from '@/components/ui/button'
@@ -52,6 +55,30 @@ export default function Reminders() {
           ) : <p className="text-muted-foreground px-5 pb-6">Nothing scheduled.</p>}
         </Panel>
       </div>
+      {BACKEND && manage && <FailedEmails />}
     </div>
+  )
+}
+
+/** Emails the portal gave up on after several tries, so the person can be told another way. */
+function FailedEmails() {
+  const [failed, setFailed] = useState<{ id: string; recipient: string; subject: string; date: string; error: string }[]>()
+  useEffect(() => {
+    api<NonNullable<typeof failed>>('GET', '/emails/failed').then(setFailed, (e) => toast.error(messageOf(e)))
+  }, [])
+  if (!failed) return null
+  return (
+    <Panel title="Emails that could not be sent" description="The portal tried 8 times. Tell these people another way, or ask them to use Forgot password." flush>
+      {failed.length ? (
+        <ul className="divide-y border-t">
+          {failed.map((f) => (
+            <li key={f.id} className="px-5 py-3">
+              <p className="font-medium break-words">{f.subject}</p>
+              <p className="text-muted-foreground text-[13px] break-all">{f.recipient}, {fmtDate(f.date.slice(0, 10))}. {f.error}</p>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="text-muted-foreground px-5 pb-6">Every email has gone out, or is still being tried.</p>}
+    </Panel>
   )
 }

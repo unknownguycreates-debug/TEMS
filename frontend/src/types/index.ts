@@ -147,8 +147,6 @@ export interface Message extends Entity {
   read: boolean
   link: { label: string; to: string } | null
   files?: FileRef[]
-  /** Written by the backend, so it is not kept in the browser. */
-  onServer?: boolean
 }
 
 export type FundingStatus = 'Open' | 'Applied' | 'Approved' | 'Rejected' | 'Closed'

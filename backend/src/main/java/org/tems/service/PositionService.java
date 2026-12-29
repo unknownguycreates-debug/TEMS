@@ -20,7 +20,9 @@ public class PositionService {
     private final StudentRepository students;
     private final AuditLogDao audit;
 
-    PositionService(PositionDao positions, StudentRepository students, AuditLogDao audit) {
+    private final NotificationService notifications;
+    PositionService(PositionDao positions, StudentRepository students, AuditLogDao audit, NotificationService notifications) {
+        this.notifications = notifications;
         this.positions = positions;
         this.students = students;
         this.audit = audit;
@@ -45,7 +47,10 @@ public class PositionService {
             if (since.isBefore(p.since())) throw ApiException.invalid("The date is before the current term of " + p.name() + " began, on " + p.since() + ".");
         }
         ending.forEach(p -> positions.vacate(p, since));
-        if (next != null) positions.assign(next.id(), studentId, since);
+        if (next != null) {
+            positions.assign(next.id(), studentId, since);
+            notifications.tellStudent(studentId, "You are now " + next.name(), "See your duties on your profile.", "/profile");
+        }
         audit.add(by, "position changed", student.getName() + ": " + (next == null ? "no position" : next.name()));
     }
 }

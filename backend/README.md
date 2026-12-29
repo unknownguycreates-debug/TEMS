@@ -30,7 +30,7 @@ Uploaded files are saved in `backend/data/files`. Delete that folder too.
 
 ## What is in it now
 
-Sign-in, invites, forgotten and changed passwords, member profiles and photos, positions, achievements, activities with registration, attendance, feedback, budgets and reports, the academic calendar, funding, event dashboards with their tasks, files, attendance codes and reports, sprints and tasks with proof, attendance sessions, and the digital locker. Students also get a notification and an email when an activity opens for registration or a locker resource is published, and a message and an email when an opportunity is published. Chat between people, reminders and other notifications and emails wait for phase 4.
+Sign-in, invites, forgotten and changed passwords, member profiles and photos, positions, achievements, activities with registration, attendance, feedback, budgets and reports, the academic calendar, funding, event dashboards with their tasks, files, attendance codes and reports, sprints and tasks with proof, attendance sessions, the digital locker, private chats between the Faculty Advisor and each student, notifications, reminders, and emails: at once for new activities, resources, opportunities and reminders, and at 8 AM for tasks and activities that are due. At most 450 emails go out in a day.
 
 `npm run dev` in `frontend` still opens the demo with sample data, which does not need the backend.
 

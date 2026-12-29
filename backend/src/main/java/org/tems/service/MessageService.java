@@ -1,5 +1,7 @@
 package org.tems.service;
 
+import org.tems.service.FileStore.Owner;
+import org.tems.dto.SendMessage;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -14,16 +16,20 @@ import org.tems.dto.MessageResponse.Link;
 import org.tems.exception.ApiException;
 import org.tems.service.Viewers.Viewer;
 
-/** Messages the portal writes in a student's conversation with the Faculty Advisor. */
+/** The private conversation between each student and the Faculty Advisor. The HOD has no access to it. */
 @Service
 @Transactional
 public class MessageService {
+    private static final long MAX_FILE = 10 * 1024 * 1024;
+
     private final JdbcClient jdbc;
     private final EmailOutboxDao outbox;
     private final TemsProperties settings;
     private final Clock clock;
+    private final FileStore files;
 
-    MessageService(JdbcClient jdbc, EmailOutboxDao outbox, TemsProperties settings, Clock clock) {
+    MessageService(JdbcClient jdbc, EmailOutboxDao outbox, TemsProperties settings, Clock clock, FileStore files) {
+        this.files = files;
         this.jdbc = jdbc;
         this.outbox = outbox;
         this.settings = settings;
@@ -47,21 +53,56 @@ public class MessageService {
         }
     }
 
-    /** A student sees their own conversation. The Faculty Advisor and HOD see all of them. */
+    /** Puts a message from the advisor in one student's chat, without an email. */
+    public void tell(UUID studentId, String body, Link link) {
+        insert(UUID.randomUUID(), studentId, "faculty", body, link);
+    }
+
+    /** A typed message. A student writes in their own conversation only. */
+    public void send(Viewer viewer, UUID studentId, SendMessage message) {
+        checkMayOpen(viewer, studentId);
+        String body = message.body().strip();
+        if (body.isEmpty() && message.files().isEmpty()) throw ApiException.invalid("Write a message or attach a file.");
+        for (UUID file : message.files()) {
+            boolean tooBig = jdbc.sql("select exists (select 1 from files where id = ? and size > ?)").params(file, MAX_FILE).query(Boolean.class).single();
+            if (tooBig) throw ApiException.invalid("A file in a chat can be at most 10 MB.");
+        }
+        UUID id = UUID.randomUUID();
+        var link = message.link() == null ? null : new Link(message.link().label(), message.link().to());
+        insert(id, studentId, viewer.advisor() ? "faculty" : "student", body, link);
+        files.attach(Owner.MESSAGE, id, viewer.userId(), message.files());
+    }
+
+    /** A student sees their own conversation, the Faculty Advisor all of them, and the HOD none. */
     @Transactional(readOnly = true)
     public List<MessageResponse> all(Viewer viewer) {
-        return jdbc.sql("select * from messages where :manages or student_id = :student order by at desc")
-                .param("manages", viewer.manages()).param("student", viewer.studentId(), java.sql.Types.OTHER)
-                .query((row, n) -> new MessageResponse(row.getObject("id", UUID.class), row.getObject("student_id", UUID.class), row.getString("sender"),
-                        row.getString("body"), row.getString("link_path").isEmpty() ? null : new Link(row.getString("link_label"), row.getString("link_path")),
-                        row.getObject("at", OffsetDateTime.class), row.getBoolean("read")))
-                .list();
+        var attached = files.attached(Owner.MESSAGE);
+        return jdbc.sql("select * from messages where :advisor or student_id = :student order by at desc")
+                .param("advisor", viewer.advisor()).param("student", viewer.studentId(), java.sql.Types.OTHER)
+                .query((row, n) -> {
+                    UUID id = row.getObject("id", UUID.class);
+                    return new MessageResponse(id, row.getObject("student_id", UUID.class), row.getString("sender"),
+                            row.getString("body"), row.getString("link_path").isEmpty() ? null : new Link(row.getString("link_label"), row.getString("link_path")),
+                            row.getObject("at", OffsetDateTime.class), row.getBoolean("read"), attached.getOrDefault(id, List.of()));
+                }).list();
     }
 
     /** Marks what the other side wrote in one conversation as read. */
     public void read(Viewer viewer, UUID studentId) {
-        if (!viewer.manages() && !studentId.equals(viewer.studentId())) throw ApiException.notFound("conversation");
+        checkMayOpen(viewer, studentId);
         jdbc.sql("update messages set read = true where student_id = ? and sender = ? and not read")
-                .params(studentId, viewer.manages() ? "student" : "faculty").update();
+                .params(studentId, viewer.advisor() ? "student" : "faculty").update();
+    }
+
+    private void insert(UUID id, UUID studentId, String sender, String body, Link link) {
+        jdbc.sql("insert into messages (id, student_id, sender, body, link_label, link_path, at) values (?, ?, ?, ?, ?, ?, ?)")
+                .params(id, studentId, sender, body, link == null ? "" : link.label(), link == null ? "" : link.to(), OffsetDateTime.now(clock)).update();
+    }
+
+    private void checkMayOpen(Viewer viewer, UUID studentId) {
+        boolean theirs = viewer.advisor()
+                ? jdbc.sql("select exists (select 1 from students where id = ?)").param(studentId).query(Boolean.class).single()
+                : studentId.equals(viewer.studentId());
+        if (!theirs) throw ApiException.notFound("conversation");
     }
 }

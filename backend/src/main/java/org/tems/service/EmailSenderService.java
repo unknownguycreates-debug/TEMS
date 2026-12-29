@@ -1,5 +1,7 @@
 package org.tems.service;
 
+import java.time.ZoneId;
+import org.springframework.beans.factory.annotation.Value;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import org.slf4j.Logger;
@@ -25,8 +27,11 @@ public class EmailSenderService {
     private final JavaMailSender mail;
     private final TemsProperties settings;
     private final Clock clock;
+    private final int dailyLimit;
 
-    EmailSenderService(EmailOutboxDao outbox, JavaMailSender mail, TemsProperties settings, Clock clock) {
+    EmailSenderService(EmailOutboxDao outbox, JavaMailSender mail, TemsProperties settings, Clock clock,
+            @Value("${tems.daily-email-limit:450}") int dailyLimit) {
+        this.dailyLimit = dailyLimit;
         this.outbox = outbox;
         this.mail = mail;
         this.settings = settings;
@@ -35,7 +40,8 @@ public class EmailSenderService {
 
     @Scheduled(fixedDelay = 3000)
     void sendWaiting() {
-        outbox.findWaiting().forEach(this::send);
+        var dayStart = clock.instant().atZone(ZoneId.of(settings.zone())).toLocalDate().atStartOfDay(ZoneId.of(settings.zone())).toOffsetDateTime();
+        outbox.findWaiting(dailyLimit, dayStart).forEach(this::send);
     }
 
     private void send(Waiting email) {
@@ -51,7 +57,7 @@ public class EmailSenderService {
         } catch (MailException e) {
             boolean giveUp = email.attempts() + 1 >= MAX_ATTEMPTS;
             log.warn("Email {} was not sent, try {}{}: {}", email.id(), email.attempts() + 1, giveUp ? ", giving up" : "", e.getMessage());
-            outbox.markFailed(email.id(), giveUp, now.plusMinutes(1L << email.attempts()));
+            outbox.markFailed(email.id(), giveUp, now.plusMinutes(1L << email.attempts()), String.valueOf(e.getMessage()));
         }
     }
 }

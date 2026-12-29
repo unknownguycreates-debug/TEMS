@@ -1,6 +1,8 @@
 import { Copy, Mail } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
+import { api, BACKEND, messageOf } from '@/lib/api'
+import { loadRecords } from '@/lib/records'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -12,7 +14,7 @@ import { upcomingEvents, yearCalendars } from '@/lib/calendar-email'
 import { EMAIL_TEMPLATES, fillTemplate, type TemplateId } from '@/lib/email-templates'
 import { plural } from '@/lib/format'
 import { isOpen } from '@/lib/opportunities'
-import { recipientsOf, store, useDB } from '@/store/store'
+import { recipientsOf, store, useCurrentUser, useDB } from '@/store/store'
 
 interface Draft {
   to: string[]
@@ -30,7 +32,7 @@ const set = (next: typeof current) => {
   listeners.forEach((l) => l())
 }
 let count = 0
-/** Open the email window from anywhere. It fills in a template and hands the email to the mail app. */
+/** Open the email window from anywhere. It fills in a template. The backend sends it, and the demo hands it to the mail app. */
 export const openEmail = (draft: Draft) => set({ ...draft, key: ++count })
 
 export function EmailHost() {
@@ -40,6 +42,8 @@ export function EmailHost() {
 
 function EmailBody({ draft }: { draft: Draft }) {
   const db = useDB()
+  const { chats } = useCurrentUser()
+  const [sending, setSending] = useState(false)
   const people = db.students.filter((s) => draft.to.includes(s.id))
   const one = people.length === 1 ? people[0] : undefined
   const tasks = db.tasks.filter((t) => one && t.studentId === one.id)
@@ -63,6 +67,17 @@ function EmailBody({ draft }: { draft: Draft }) {
     return draft.text ? { ...filled, body: filled.body.replace('\n\n\n\n', `\n\n${draft.text}\n\n`) } : filled
   })
   const [post, setPost] = useState(!['reminder', 'event', 'calendar'].includes(draft.template ?? '')) // Students already see these in the portal.
+  const send = () => {
+    setSending(true)
+    api<{ sent: number }>('POST', '/emails', { studentIds: people.map((s) => s.id), subject: email.subject, body: email.body, post: post && chats })
+      .then(({ sent }) => {
+        toast.success(`Sending to ${plural(sent, 'member')}`)
+        set(null)
+        return loadRecords()
+      })
+      .catch((e) => toast.error(messageOf(e)))
+      .finally(() => setSending(false))
+  }
   const choices = recordsFor(template)
   const choose = (id: TemplateId, record?: string) => {
     const available = recordsFor(id)
@@ -88,10 +103,10 @@ function EmailBody({ draft }: { draft: Draft }) {
     <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-xl">
       <DialogHeader className="border-b px-6 py-4 text-left">
         <DialogTitle>Email {one?.name ?? plural(people.length, 'member')}</DialogTitle>
-        <DialogDescription>Your mail app opens with this text. It is sent when you press send there.</DialogDescription>
+        <DialogDescription>{BACKEND ? 'Check the text. The portal sends it when you press Send.' : 'Your mail app opens with this text. It is sent when you press send there.'}</DialogDescription>
       </DialogHeader>
       <div className="grid gap-4 overflow-y-auto px-6 py-5 sm:grid-cols-2">
-        {long && <p className="text-muted-foreground text-[13px] sm:col-span-2">This email is long. If your mail app opens it empty or cut off, <button type="button" className="text-primary font-medium underline underline-offset-2" onClick={() => copy(email.body, 'Email text copied')}>copy the text</button> and paste it there.</p>}
+        {long && !BACKEND && <p className="text-muted-foreground text-[13px] sm:col-span-2">This email is long. If your mail app opens it empty or cut off, <button type="button" className="text-primary font-medium underline underline-offset-2" onClick={() => copy(email.body, 'Email text copied')}>copy the text</button> and paste it there.</p>}
         <div className="grid content-start gap-1.5">
           <Label htmlFor="email-template">Template</Label>
           <Select value={template} onValueChange={(v) => choose(v as TemplateId)}>
@@ -110,12 +125,12 @@ function EmailBody({ draft }: { draft: Draft }) {
         )}
         <div className="grid gap-1.5 sm:col-span-2"><Label htmlFor="email-subject">Subject</Label><Input id="email-subject" value={email.subject} onChange={(e) => setEmail({ ...email, subject: e.target.value })} /></div>
         <div className="grid gap-1.5 sm:col-span-2"><Label htmlFor="email-body">Email</Label><Textarea id="email-body" rows={11} className="max-h-none" value={email.body} onChange={(e) => setEmail({ ...email, body: e.target.value })} /></div>
-        <label className="flex items-center gap-2 sm:col-span-2"><Checkbox checked={post} onCheckedChange={(v) => setPost(!!v)} />Also post it in {one ? "the student's chat" : "each student's chat"}</label>
+        {(chats || !BACKEND) && <label className="flex items-center gap-2 sm:col-span-2"><Checkbox checked={post} onCheckedChange={(v) => setPost(!!v)} />Also post it in {one ? "the student's chat" : "each student's chat"}</label>}
       </div>
       <DialogFooter className="border-t px-6 py-4">
-        {!one && <Button variant="outline" className="sm:mr-auto" onClick={() => copy(addresses.join(', '), 'Addresses copied. Paste them in the Bcc field.')}><Copy />Copy addresses</Button>}
+        {!one && !BACKEND && <Button variant="outline" className="sm:mr-auto" onClick={() => copy(addresses.join(', '), 'Addresses copied. Paste them in the Bcc field.')}><Copy />Copy addresses</Button>}
         <Button variant="outline" onClick={() => set(null)}>Cancel</Button>
-        {addresses.length ? <Button asChild><a href={href} onClick={opened}><Mail />Open in mail app</a></Button> : <Button disabled>No email address saved</Button>}
+        {BACKEND ? <Button disabled={sending || !people.length || !email.subject.trim() || !email.body.trim()} onClick={send}><Mail />Send</Button> : addresses.length ? <Button asChild><a href={href} onClick={opened}><Mail />Open in mail app</a></Button> : <Button disabled>No email address saved</Button>}
       </DialogFooter>
     </DialogContent>
   )

@@ -15,7 +15,7 @@ import { useCurrentUser, useDB } from '@/store/store'
 export default function TaskDetails() {
   const { id } = useParams()
   const db = useDB()
-  const { id: userId, manages } = useCurrentUser()
+  const { id: userId, manages, chats } = useCurrentUser()
   const navigate = useNavigate()
   const t = db.tasks.find((x) => x.id === id && (manages || x.studentId === userId))
   const sprint = db.sprints.find((s) => s.id === t?.sprintId)
@@ -68,7 +68,7 @@ export default function TaskDetails() {
         <Panel title="Details">
           <Member id={t.studentId} />
           <div className="mt-5 border-t pt-5"><Facts columns={1} items={[['Due date', `${fmtDate(t.due)}, ${relativeDay(t.due).toLowerCase()}`], ['Priority', t.priority], ['Story points', String(t.points)], ...(t.doneOn ? [['Accepted on', fmtDate(t.doneOn)] as [string, string]] : [])]} /></div>
-          {manages && <Link to={`/messages/${t.studentId}?about=${encodeURIComponent(`/tasks/${t.id}`)}`} className="text-primary mt-5 inline-block font-medium hover:underline">Message about this task</Link>}
+          {manages && chats && <Link to={`/messages/${t.studentId}?about=${encodeURIComponent(`/tasks/${t.id}`)}`} className="text-primary mt-5 inline-block font-medium hover:underline">Message about this task</Link>}
         </Panel>
       </div>
     </div>

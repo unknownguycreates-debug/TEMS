@@ -44,7 +44,9 @@ public class EventService {
     private final Clock clock;
     private final AttendanceCodes codes;
 
-    EventService(JdbcClient jdbc, ActivityService activities, EventTeamService teams, FileStore files, AuditLogDao audit, JsonMapper json, Clock clock, AttendanceCodes codes) {
+    private final NotificationService notifications;
+    EventService(JdbcClient jdbc, ActivityService activities, EventTeamService teams, FileStore files, AuditLogDao audit, JsonMapper json, Clock clock, AttendanceCodes codes, NotificationService notifications) {
+        this.notifications = notifications;
         this.jdbc = jdbc;
         this.activities = activities;
         this.teams = teams;
@@ -102,6 +104,7 @@ public class EventService {
         if (taskId == null) {
             jdbc.sql("insert into event_tasks (id, event_id, title, student_id, due) values (?, ?, ?, ?, ?)")
                     .params(UUID.randomUUID(), id, body.title().strip(), body.studentId(), body.due()).update();
+            notifications.tellStudent(body.studentId(), "New event task for you", body.title().strip(), "/events/" + id + "/tasks");
         } else {
             changed(jdbc.sql("update event_tasks set title = ?, student_id = ?, due = ? where id = ? and event_id = ?")
                     .params(body.title().strip(), body.studentId(), body.due(), taskId, id).update());
@@ -190,6 +193,9 @@ public class EventService {
                 """).params(report, activities.today(), json.writeValueAsString(team), json.writeValueAsString(members), json.writeValueAsString(tasks), id, activityId).update();
         jdbc.sql("insert into event_report_files select ?, file_id from event_files where event_id = ?").params(report, id).update();
         audit.add(viewer.userId(), "event closed", event.activity().title());
+        jdbc.sql("select student_id from registrations where activity_id = ? and attendance = 'Present'").param(activityId).query(UUID.class).list()
+                .forEach(student -> notifications.tellStudent(student, "Your certificate is ready",
+                        event.activity().title() + ". Download it and leave your feedback.", "/activities/" + activityId));
         return report;
     }
 

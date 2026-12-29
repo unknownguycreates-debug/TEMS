@@ -236,7 +236,7 @@ export function emailReminder(r: Reminder) {
 export function openReminderForm(by: string, r?: Reminder, values?: Partial<Reminder>) {
   openForm({
     title: r ? 'Edit reminder' : 'New reminder',
-    description: `It appears under the bell of everyone you choose on the day you pick.${r ? '' : ' An email is then drafted for you to send.'}`,
+    description: `It appears under the bell of everyone you choose on the day you pick.${r ? '' : BACKEND ? ' Members are emailed as soon as you post it.' : ' An email is then drafted for you to send.'}`,
     submitLabel: r ? 'Save reminder' : 'Set reminder',
     values: r ?? { date: fromToday(1), audience: 'student', ...values },
     fields: [
@@ -245,7 +245,9 @@ export function openReminderForm(by: string, r?: Reminder, values?: Partial<Remi
       { name: 'date', label: 'Remind on', type: 'date', half: true },
       { name: 'audience', label: 'Who gets it', type: 'select', half: true, options: [{ value: 'student', label: 'All member students' }, { value: 'faculty', label: 'Faculty Advisor' }, { value: 'all', label: 'Everyone' }, ...store.get().activities.filter((a) => a.status === 'Approved').map((a) => ({ value: `activity:${a.id}`, label: `Registered for ${a.title}` })), ...studentOptions()] },
     ],
+    send: BACKEND ? (v) => change(r ? 'PUT' : 'POST', r ? `/reminders/${r.id}` : '/reminders', v) : undefined,
     onSubmit: (v) => {
+      if (BACKEND) return void toast.success(r ? 'Reminder saved' : v.audience === 'faculty' ? 'Reminder set' : 'Reminder set and emailed')
       if (r) store.update('reminders', r.id, { ...v, readBy: [] })
       else {
         const created = store.add('reminders', { ...(v as Omit<Reminder, 'id'>), by, readBy: [] })
@@ -259,7 +261,7 @@ export function openReminderForm(by: string, r?: Reminder, values?: Partial<Remi
 export function openFundingForm(f?: Funding) {
   openForm({
     title: f ? 'Edit funding' : 'Add funding',
-    description: f ? undefined : BACKEND ? 'Students see the details and apply on the link you add.' : 'Students are notified. They see the details and apply on the link you add.',
+    description: f ? undefined : 'Students are notified. They see the details and apply on the link you add.',
     submitLabel: f ? 'Save funding' : 'Add funding',
     values: f ? { ...f, ownerId: f.ownerId || 'none' } : { type: 'IEEE Grant', deadline: fromToday(30), ownerId: 'none' },
     fields: [

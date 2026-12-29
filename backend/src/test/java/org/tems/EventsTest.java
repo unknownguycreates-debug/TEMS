@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
@@ -23,6 +24,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.tems.dao.EmailOutboxDao;
+import org.tems.service.DailyEmailService;
 import org.tems.service.FileStore;
 import tools.jackson.databind.JsonNode;
 
@@ -45,6 +48,8 @@ class EventsTest {
     @LocalServerPort int port;
     @Autowired JdbcClient jdbc;
     @Autowired FileStore files;
+    @Autowired DailyEmailService daily;
+    @Autowired EmailOutboxDao outbox;
 
     private record Student(Browser browser, String id, String email, String enrollment) {}
 
@@ -757,5 +762,152 @@ class EventsTest {
         assertThat(advisor().post(e.path() + "/close", null).status()).isEqualTo(400);
         assertThat(see(helper.browser(), e).path("status").asString()).as("nothing was half saved").isEqualTo("Open");
         assertThat(advisor().post("/api/events", new HashMap<>(Map.of("activityId", e.activity()))).status()).isEqualTo(400);
+    }
+
+    private long queued(String email, String subject) {
+        return jdbc.sql("select count(*) from email_outbox where recipient = ? and subject = ?").param(email).param(subject).query(Long.class).single();
+    }
+
+    private static long bell(Browser who, String title) {
+        return who.get("/api/notifications").body().valueStream().filter(n -> n.path("title").asString().equals(title)).count();
+    }
+
+    private static Map<String, Object> chat(String body, String... files) {
+        return Map.of("body", body, "files", List.of(files));
+    }
+
+    @Test
+    void keepsAChatBetweenTheStudentAndTheAdvisorOnly() {
+        var owner = student();
+        var other = student();
+        var advisor = advisor();
+        var hod = signedIn("hod@tems.local", PASSWORD);
+        String path = "/api/messages/" + owner.id();
+
+        String note = owner.browser().file("note.pdf", "%PDF-1.4 note");
+        assertThat(owner.browser().post(path, chat("Please see this", note)).status()).isEqualTo(204);
+        assertThat(advisor.post(path, chat("Seen it")).status()).isEqualTo(204);
+        assertThat(find(advisor, "/api/messages", "body", "Please see this").path("from").asString()).isEqualTo("student");
+        assertThat(find(owner.browser(), "/api/messages", "body", "Seen it").path("from").asString()).isEqualTo("faculty");
+        assertThat(advisor.download("/api/files/" + note)).isNotEmpty();
+        assertThat(owner.browser().download("/api/files/" + note)).isNotEmpty();
+
+        for (var outsider : List.of(other.browser(), hod)) {
+            assertThat(outsider.get("/api/messages").body().toString()).doesNotContain("Please see this", "Seen it");
+            assertThat(outsider.post(path, chat("Hello")).status()).isEqualTo(404);
+            assertThat(outsider.put(path + "/read", null).status()).isEqualTo(404);
+            assertThat(outsider.download("/api/files/" + note)).isEmpty();
+        }
+        assertThat(hod.get("/api/messages").body().size()).isZero();
+
+        assertThat(owner.browser().post(path, chat("  ")).status()).isEqualTo(400);
+        assertThat(owner.browser().post(path, Map.of("body", "Look", "files", List.of(), "link", Map.of("label", "Elsewhere", "to", "//example.org"))).status()).isEqualTo(400);
+        String large = owner.browser().file("large.pdf", "%PDF-1.4 " + "a".repeat(10 * 1024 * 1024));
+        assertThat(owner.browser().post(path, chat("Too big", large)).status()).isEqualTo(400);
+        assertThat(advisor.post(path, chat("Not mine to send", other.browser().file("x.pdf", "%PDF-1.4 x"))).status()).isGreaterThanOrEqualTo(400);
+        ReflectionTestUtils.invokeMethod(files, "removeLeftovers");
+        assertThat(owner.browser().download("/api/files/" + note)).as("kept by the cleanup").isNotEmpty();
+    }
+
+    @Test
+    void ringsTheBellAndPostsTaskDecisionsInTheChat() {
+        var owner = student();
+        var advisor = advisor();
+        var hod = signedIn("hod@tems.local", PASSWORD);
+        var task = assign(advisor, sprint(advisor), owner);
+        String id = task.path("id").asString();
+        assertThat(bell(owner.browser(), "New task for you")).isEqualTo(1);
+        long before = bell(hod, "Task ready for review");
+        assertThat(owner.browser().put("/api/tasks/" + id + "/proof", Map.of("files", List.of(), "link", "https://ieee.org", "note", "")).status()).isEqualTo(204);
+        assertThat(bell(hod, "Task ready for review")).isGreaterThanOrEqualTo(before).isPositive();
+        assertThat(advisor.put("/api/tasks/" + id + "/decision", Map.of("accepted", false, "remark", "Too dark")).status()).isEqualTo(204);
+        assertThat(owner.browser().get("/api/messages").body().toString()).contains("needs changes: Too dark", "/tasks/" + id);
+
+        assertThat(owner.browser().post("/api/achievements", Map.of()).status()).isEqualTo(400);
+    }
+
+    @Test
+    void emailsAReminderAtOnceAndRemembersWhoReadIt() {
+        var one = student();
+        var two = student();
+        var advisor = advisor();
+        var reminder = new HashMap<String, Object>(Map.of("title", "Bring your card " + COUNT.incrementAndGet(), "body", "For the visit", "date", TODAY, "audience", one.id()));
+        String subject = "Reminder: " + reminder.get("title");
+        assertThat(one.browser().post("/api/reminders", reminder).status()).isEqualTo(403);
+        var added = advisor.post("/api/reminders", reminder);
+        assertThat(added.status()).as(added.body().toString()).isEqualTo(201);
+        String id = added.body().path("id").asString();
+        assertThat(queued(one.email(), subject)).isEqualTo(1);
+        assertThat(queued(two.email(), subject)).isZero();
+        assertThat(one.browser().get("/api/reminders").body().toString()).contains(id);
+        assertThat(two.browser().get("/api/reminders").body().toString()).doesNotContain(id);
+
+        assertThat(one.browser().put("/api/read-marks/" + id, null).status()).isEqualTo(204);
+        assertThat(one.browser().get("/api/read-marks").body().toString()).contains(id);
+        assertThat(two.browser().get("/api/read-marks").body().toString()).doesNotContain(id);
+
+        reminder.put("audience", "all");
+        assertThat(advisor.put("/api/reminders/" + id, reminder).status()).isEqualTo(204);
+        assertThat(one.browser().get("/api/read-marks").body().toString()).as("unread again").doesNotContain(id);
+        assertThat(two.browser().get("/api/reminders").body().toString()).contains(id);
+        assertThat(queued(one.email(), subject)).as("an edit is not emailed").isEqualTo(1);
+        assertThat(one.browser().delete("/api/reminders/" + id).status()).isEqualTo(403);
+        assertThat(advisor.delete("/api/reminders/" + id).status()).isEqualTo(204);
+    }
+
+    @Test
+    void sendsACheckedDraftToTheChosenMembers() {
+        var one = student();
+        var two = student();
+        String subject = "Calendar " + COUNT.incrementAndGet();
+        var draft = new HashMap<String, Object>(Map.of("studentIds", List.of(one.id(), two.id()), "subject", subject, "body", "Exams start soon", "post", false));
+        assertThat(one.browser().post("/api/emails", draft).status()).isEqualTo(403);
+        assertThat(advisor().post("/api/emails", draft).body().path("sent").asInt()).isEqualTo(2);
+        assertThat(queued(one.email(), subject) + queued(two.email(), subject)).isEqualTo(2);
+        draft.put("post", true);
+        var hod = signedIn("hod@tems.local", PASSWORD);
+        assertThat(hod.post("/api/emails", draft).status()).as("the HOD has no private chats").isEqualTo(403);
+        assertThat(advisor().post("/api/emails", draft).status()).isEqualTo(200);
+        assertThat(one.browser().get("/api/messages").body().toString()).contains("Exams start soon");
+    }
+
+    @Test
+    void sendsTheEightOClockEmailsOnceEach() {
+        var owner = student();
+        var advisor = advisor();
+        String title = assign(advisor, sprint(advisor), owner).path("title").asString(); // Due today.
+        var due = LocalDate.parse(TODAY);
+        for (var day : List.of(due.minusDays(1), due.minusDays(1), due, due.plusDays(1), due.plusDays(2), due.plusDays(3), due.plusDays(4))) daily.queue(day);
+        assertThat(queued(owner.email(), "Due tomorrow: " + title)).isEqualTo(1);
+        assertThat(queued(owner.email(), "Overdue: " + title)).as("the day after, then every 3 days").isEqualTo(2);
+
+        var visit = due.plusDays(40);
+        String activity = propose(advisor, visit.toString(), 30);
+        assertThat(owner.browser().post("/api/activities/" + activity + "/participants", Map.of("studentId", owner.id())).status()).isEqualTo(204);
+        daily.queue(visit.minusDays(1));
+        daily.queue(visit.minusDays(1));
+        assertThat(jdbc.sql("select count(*) from email_outbox where recipient = ? and subject like 'Tomorrow: %'").param(owner.email()).query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void sendsPasswordEmailsFirstStopsAtTheDailyLimitAndListsFailures() {
+        jdbc.sql("delete from email_outbox").update();
+        var dayStart = OffsetDateTime.now().minusHours(1);
+        for (int i = 0; i < 3; i++) outbox.add("bulk" + i + "@tems.local", "News", "Hello");
+        outbox.addFirst("locked@tems.local", "Set your password", "Link");
+        var waiting = outbox.findWaiting(3, dayStart);
+        assertThat(waiting).hasSize(3);
+        assertThat(waiting.get(0).recipient()).isEqualTo("locked@tems.local");
+
+        outbox.markSent(waiting.get(0).id(), OffsetDateTime.now());
+        outbox.markSent(waiting.get(1).id(), OffsetDateTime.now());
+        assertThat(outbox.findWaiting(3, dayStart)).hasSize(1);
+        assertThat(outbox.findWaiting(2, dayStart)).isEmpty();
+        assertThat(outbox.findWaiting(2, OffsetDateTime.now().plusMinutes(1))).as("a new day").hasSize(2);
+
+        outbox.markFailed(waiting.get(2).id(), true, OffsetDateTime.now(), "Mailbox unavailable");
+        var failed = advisor().get("/api/emails/failed").body();
+        assertThat(failed.toString()).contains(waiting.get(2).recipient(), "Mailbox unavailable");
+        assertThat(student().browser().get("/api/emails/failed").status()).isEqualTo(403);
     }
 }

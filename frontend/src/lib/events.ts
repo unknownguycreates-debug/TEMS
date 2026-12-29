@@ -30,7 +30,7 @@ export const EVENT_TASK_STATUSES: EventTask['status'][] = ['To do', 'In progress
 export const countOf = (a: Activity, status: Attendance) => a.participants.filter((p) => p.attendance === status).length
 
 const change = (e: EventDashboard, next: (x: EventDashboard) => Partial<EventDashboard>) => store.update('events', e.id, next)
-/** Notifications are not in the backend yet. New team members get an email from it instead. */
+/** With the backend, it writes these notifications itself. */
 const tell = (ids: string[], title: string, body: string, link: string) => BACKEND || ids.forEach((audience) => store.notify({ title, body, audience, link }))
 
 const canSignIn = (id: string) => store.get().students.some((s) => s.id === id && s.account !== 'OFF')

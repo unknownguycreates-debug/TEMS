@@ -1,5 +1,8 @@
 package org.tems.service;
 
+import org.tems.dto.MessageResponse.Link;
+import java.util.Locale;
+import java.time.format.DateTimeFormatter;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -25,6 +28,8 @@ import org.tems.service.Viewers.Viewer;
 @Service
 @Transactional
 public class TaskService {
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
+
     /** A task as it is now, locked until the change is saved. */
     private record Held(UUID studentId, String title, String status) {}
 
@@ -33,7 +38,11 @@ public class TaskService {
     private final FileStore files;
     private final AuditLogDao audit;
 
-    TaskService(JdbcClient jdbc, ActivityService activities, FileStore files, AuditLogDao audit) {
+    private final NotificationService notifications;
+    private final MessageService messages;
+    TaskService(JdbcClient jdbc, ActivityService activities, FileStore files, AuditLogDao audit, NotificationService notifications, MessageService messages) {
+        this.messages = messages;
+        this.notifications = notifications;
         this.jdbc = jdbc;
         this.activities = activities;
         this.files = files;
@@ -90,9 +99,11 @@ public class TaskService {
         checkSprint(body.sprintId());
         for (UUID student : body.studentIds().stream().distinct().toList()) {
             checkStudent(student);
+            UUID task = UUID.randomUUID();
             jdbc.sql("insert into tasks (id, sprint_id, student_id, title, description, proof_needed, due, priority, points) values (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-                    .params(UUID.randomUUID(), body.sprintId(), student, body.title().strip(), body.description().strip(), body.proofNeeded().strip(),
+                    .params(task, body.sprintId(), student, body.title().strip(), body.description().strip(), body.proofNeeded().strip(),
                             body.due(), body.priority(), body.points()).update();
+            notifications.tellStudent(student, "New task for you", body.title().strip() + ". Due " + body.due().format(DAY) + ".", "/tasks/" + task);
         }
         audit.add(viewer.userId(), "task assigned", body.title().strip());
     }
@@ -102,12 +113,23 @@ public class TaskService {
         var held = find(id);
         checkSprint(body.sprintId());
         checkStudent(body.studentId());
+        record Before(String description, String proofNeeded, LocalDate due) {}
+        var before = jdbc.sql("select description, proof_needed, due from tasks where id = ?").param(id).query(Before.class).single();
         jdbc.sql("update tasks set sprint_id = ?, student_id = ?, title = ?, description = ?, proof_needed = ?, due = ?, priority = ?, points = ? where id = ?")
                 .params(body.sprintId(), body.studentId(), body.title().strip(), body.description().strip(), body.proofNeeded().strip(),
                         body.due(), body.priority(), body.points(), id).update();
         if (!held.studentId().equals(body.studentId())) {
             jdbc.sql("delete from task_proofs where task_id = ?").param(id).update();
             jdbc.sql("update tasks set status = 'To do', remark = '', done_on = null where id = ?").param(id).update();
+            notifications.tellStudent(body.studentId(), "New task for you", body.title().strip() + ". Due " + body.due().format(DAY) + ".", "/tasks/" + id);
+            notifications.tellStudent(held.studentId(), "Task given to another student", held.title(), "/tasks");
+        } else {
+            var changes = new StringBuilder();
+            if (!held.title().equals(body.title().strip())) changes.append("\nNew name: ").append(body.title().strip());
+            if (!before.due().equals(body.due())) changes.append("\nNew due date: ").append(body.due().format(DAY)).append(", earlier ").append(before.due().format(DAY));
+            if (!before.description().equals(body.description().strip())) changes.append("\nWhat needs to be done: ").append(body.description().strip());
+            if (!before.proofNeeded().equals(body.proofNeeded().strip())) changes.append("\nProof needed: ").append(body.proofNeeded().strip());
+            if (!changes.isEmpty()) messages.tell(held.studentId(), "I have changed your task \"" + body.title().strip() + "\"." + changes, new Link(body.title().strip(), "/tasks/" + id));
         }
         audit.add(viewer.userId(), "task changed", body.title().strip());
     }
@@ -138,6 +160,7 @@ public class TaskService {
                 """).params(id, body.link(), body.note().strip(), activities.today()).update();
         files.attach(Owner.TASK, id, viewer.userId(), body.files());
         jdbc.sql("update tasks set status = 'In review' where id = ?").param(id).update();
+        notifications.tellManagers("Task ready for review", held.title() + ", by " + notifications.nameOf(held.studentId()) + ".", "/tasks/" + id);
     }
 
     public void decide(Viewer viewer, UUID id, Decision body) {
@@ -151,6 +174,8 @@ public class TaskService {
             jdbc.sql("update tasks set status = 'In progress', remark = ? where id = ?").params(remark, id).update();
         }
         audit.add(viewer.userId(), body.accepted() ? "task accepted" : "task sent back", held.title());
+        messages.tell(held.studentId(), body.accepted() ? "I have accepted your work on \"" + held.title() + "\". Well done." : "\"" + held.title() + "\" needs changes: " + remark,
+                new Link(held.title(), "/tasks/" + id));
     }
 
     private Held find(UUID id) {

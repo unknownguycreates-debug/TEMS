@@ -97,6 +97,7 @@ public class ActivityService {
         conductors(id, body.conductedBy());
         audit.add(viewer.userId(), viewer.manages() ? "activity added" : "activity proposed", body.title());
         if (viewer.manages()) announce(id);
+        else notifications.tellManagers("Activity to approve", body.title().strip() + ", from " + notifications.nameOf(viewer.studentId()) + ".", "/activities/" + id);
         return id;
     }
 
@@ -110,6 +111,8 @@ public class ActivityService {
                 .params(body.title().strip(), body.category().strip(), body.description().strip(), body.date(), body.time(), body.venue().strip(), body.seats(), id).update();
         conductors(id, body.conductedBy());
         audit.add(viewer.userId(), "activity changed", body.title());
+        if (!viewer.manages() && held.status().equals("Returned"))
+            notifications.tellManagers("Proposal resubmitted", body.title().strip() + ", from " + notifications.nameOf(viewer.studentId()) + ".", "/activities/" + id);
     }
 
     public void delete(Viewer viewer, UUID id) {
@@ -130,6 +133,9 @@ public class ActivityService {
         audit.add(viewer.userId(), decision.approved() ? "activity approved" : "activity sent back", held.title());
         if (decision.team() != null) teams.create(viewer, id, held.title(), decision.team());
         if (decision.approved()) announce(id);
+        if (held.proposedBy() != null)
+            notifications.tellStudent(held.proposedBy(), decision.approved() ? "Activity approved" : "Proposal needs changes",
+                    decision.approved() ? held.title() : held.title() + ". " + decision.remark().strip(), "/activities/" + id);
     }
 
     /** Tells every student that registration is open. An activity entered after its day is not announced. */

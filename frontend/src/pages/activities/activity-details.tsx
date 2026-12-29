@@ -80,7 +80,7 @@ export default function ActivityDetails() {
         actions={
           <>
             {canJoin && mine?.attendance !== 'Present' && (mine ? <Button variant="outline" onClick={cancel}>Cancel registration</Button> : <Button onClick={register}>Register</Button>)}
-            {manage && a.status === 'Proposed' && <>{a.proposedBy && <Button variant="outline" asChild><Link to={`/messages/${a.proposedBy}?about=${encodeURIComponent(`/activities/${a.id}`)}`}>Message proposer</Link></Button>}<Button variant="outline" onClick={() => sendBack(a)}>Send back</Button><Button onClick={() => openApproveForm(a)}>Approve activity</Button></>}
+            {manage && a.status === 'Proposed' && <>{a.proposedBy && user.chats && <Button variant="outline" asChild><Link to={`/messages/${a.proposedBy}?about=${encodeURIComponent(`/activities/${a.id}`)}`}>Message proposer</Link></Button>}<Button variant="outline" onClick={() => sendBack(a)}>Send back</Button><Button onClick={() => openApproveForm(a)}>Approve activity</Button></>}
             {mayRevise && <><Button variant="outline" onClick={remove}>Withdraw</Button><Button onClick={() => openActivityForm({ activity: a, proposedBy: user.id })}>{a.status === 'Returned' ? 'Edit and resubmit' : 'Edit proposal'}</Button></>}
             {dashboard && <Button asChild><Link to={`/events/${dashboard.id}`}>Open event dashboard</Link></Button>}
             {manage && a.status === 'Approved' && !anyDashboard && <Button variant="outline" onClick={() => openEventForm({ activityId: a.id, onDone: (e) => navigate(`/events/${e}`) })}>Create event dashboard</Button>}
