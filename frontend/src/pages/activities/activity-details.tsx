@@ -11,10 +11,12 @@ import { RecordActions, removeRecord } from '@/components/common/record-actions'
 import { StatusBadge } from '@/components/common/status-badge'
 import { Button } from '@/components/ui/button'
 import { fmtDate, fmtTime, isUpcoming } from '@/lib/dates'
-import { canEnter, openEventForm } from '@/lib/events'
+import { BACKEND } from '@/lib/api'
+import { canEnter, openApproveForm, openEventForm } from '@/lib/events'
 import { inr, plural } from '@/lib/format'
 import { planned, spent } from '@/lib/metrics'
-import { emailEvent, openActivityForm, openBudgetForm, openReminderForm, openReportForm, studentOptions } from '@/lib/record-forms'
+import { openActivityForm, openBudgetForm, openReminderForm, openReportForm, studentOptions } from '@/lib/record-forms'
+import { act, change } from '@/lib/records'
 import { NotFound } from '@/pages/not-found'
 import { store, useCurrentUser, useDB, useStudentLookup, type CurrentUser } from '@/store/store'
 import type { Activity } from '@/types'
@@ -22,17 +24,11 @@ import type { Activity } from '@/types'
 const patch = (id: string, change: Partial<Activity> | ((a: Activity) => Partial<Activity>)) => store.update('activities', id, change)
 const join = (a: Activity, studentId: string) => patch(a.id, (x) => ({ participants: [...x.participants, { studentId, attendance: 'Pending' }] }))
 
-const approve = (a: Activity) => {
-  patch(a.id, { status: 'Approved' })
-  new Set([a.proposedBy, ...a.conductedBy].filter(Boolean)).forEach((id) => store.notify({ title: 'Activity approved', body: a.title, audience: id, link: `/activities/${a.id}` }))
-  store.notify({ title: 'Registration is open', body: `${a.title}, ${fmtDate(a.date)}.`, audience: 'student', link: `/activities/${a.id}` })
-  toast.success('Activity approved. Registration is open.')
-  emailEvent(a.id)
-}
 const sendBack = (a: Activity) =>
   openForm({
     title: 'Send back for changes', submitLabel: 'Send back', fields: [{ name: 'remark', label: 'What should change?', type: 'textarea' }],
     onSubmit: ({ remark }) => {
+      if (BACKEND) return void act('PUT', `/activities/${a.id}/decision`, 'Sent back to the student', { approved: false, remark })
       patch(a.id, { status: 'Returned', remark })
       if (a.proposedBy) store.notify({ title: 'Proposal needs changes', body: `${a.title}. ${remark}`, audience: a.proposedBy, link: `/activities/${a.id}` })
       toast.success('Sent back to the student')
@@ -42,7 +38,7 @@ const sendBack = (a: Activity) =>
 const complete = (a: Activity) =>
   confirmAction({
     title: 'Mark as conducted?', body: `${a.title} moves to conducted activities and counts on the profiles of ${plural(a.conductedBy.length, 'organiser')}.`, confirmLabel: 'Mark as conducted',
-    onConfirm: () => (patch(a.id, { status: 'Completed' }), toast.success('Marked as conducted')),
+    onConfirm: () => (BACKEND ? void act('PUT', `/activities/${a.id}/complete`, 'Marked as conducted') : (patch(a.id, { status: 'Completed' }), toast.success('Marked as conducted'))),
   })
 
 export default function ActivityDetails() {
@@ -60,13 +56,14 @@ export default function ActivityDetails() {
   const canJoin = user.student && a.status === 'Approved' && isUpcoming(a.date)
   const register = () => {
     if (a.participants.length >= a.seats) return toast.error('All seats are taken.')
+    if (BACKEND) return void act('POST', `/activities/${a.id}/participants`, `You are registered for ${a.title}`, {})
     join(a, user.id)
     toast.success(`You are registered for ${a.title}`)
   }
   const cancel = () =>
     confirmAction({
       title: 'Cancel your registration?', body: 'Your seat goes to another member.', confirmLabel: 'Cancel registration', destructive: true,
-      onConfirm: () => (patch(a.id, (x) => ({ participants: x.participants.filter((p) => p.studentId !== user.id) })), toast.success('Registration cancelled')),
+      onConfirm: () => (BACKEND ? void act('DELETE', `/activities/${a.id}/participants/${user.id}`, 'Registration cancelled') : (patch(a.id, (x) => ({ participants: x.participants.filter((p) => p.studentId !== user.id) })), toast.success('Registration cancelled'))),
     })
   const canRemind = manage && a.status === 'Approved'
   const mayRevise = !!a.proposedBy && a.proposedBy === user.id && (a.status === 'Proposed' || a.status === 'Returned')
@@ -83,7 +80,7 @@ export default function ActivityDetails() {
         actions={
           <>
             {canJoin && mine?.attendance !== 'Present' && (mine ? <Button variant="outline" onClick={cancel}>Cancel registration</Button> : <Button onClick={register}>Register</Button>)}
-            {manage && a.status === 'Proposed' && <>{a.proposedBy && <Button variant="outline" asChild><Link to={`/messages/${a.proposedBy}?about=${encodeURIComponent(`/activities/${a.id}`)}`}>Message proposer</Link></Button>}<Button variant="outline" onClick={() => sendBack(a)}>Send back</Button><Button onClick={() => approve(a)}>Approve activity</Button></>}
+            {manage && a.status === 'Proposed' && <>{a.proposedBy && <Button variant="outline" asChild><Link to={`/messages/${a.proposedBy}?about=${encodeURIComponent(`/activities/${a.id}`)}`}>Message proposer</Link></Button>}<Button variant="outline" onClick={() => sendBack(a)}>Send back</Button><Button onClick={() => openApproveForm(a)}>Approve activity</Button></>}
             {mayRevise && <><Button variant="outline" onClick={remove}>Withdraw</Button><Button onClick={() => openActivityForm({ activity: a, proposedBy: user.id })}>{a.status === 'Returned' ? 'Edit and resubmit' : 'Edit proposal'}</Button></>}
             {dashboard && <Button asChild><Link to={`/events/${dashboard.id}`}>Open event dashboard</Link></Button>}
             {manage && a.status === 'Approved' && !anyDashboard && <Button variant="outline" onClick={() => openEventForm({ activityId: a.id, onDone: (e) => navigate(`/events/${e}`) })}>Create event dashboard</Button>}
@@ -123,13 +120,15 @@ const isUpcomingAfterToday = (iso: string) => isUpcoming(iso) && iso !== new Dat
 
 function Participants({ a, user }: { a: Activity; user: CurrentUser }) {
   const { name } = useStudentLookup()
+  const { events } = useDB()
   if (a.status === 'Proposed' || a.status === 'Returned') return null
   const manage = user.manages
   const taken = new Set(a.participants.map((p) => p.studentId))
   const add = () =>
     openForm({
       title: 'Register a member', submitLabel: 'Register', fields: [{ name: 'studentId', label: 'Member', type: 'select', options: studentOptions().filter((s) => !taken.has(s.value)) }],
-      onSubmit: ({ studentId }) => (join(a, studentId), toast.success('Member registered')),
+      send: BACKEND ? ({ studentId }) => change('POST', `/activities/${a.id}/participants`, { studentId }) : undefined,
+      onSubmit: ({ studentId }) => (BACKEND || join(a, studentId), toast.success('Member registered')),
     })
   return (
     <Panel title="Registered members" action={manage && <Button size="sm" variant="outline" onClick={add}><Plus />Register member</Button>} flush>
@@ -140,6 +139,8 @@ function Participants({ a, user }: { a: Activity; user: CurrentUser }) {
         empty={{ title: 'Nobody has registered yet' }}
         columns={[
           { header: 'Member', cell: (p) => <Member id={p.studentId} />, sort: (p) => name(p.studentId) },
+          // While an event dashboard is open, attendance is taken there.
+          ...(BACKEND && manage && !events.some((e) => e.activityId === a.id && e.status === 'Open') && (a.status === 'Completed' || !isUpcomingAfterToday(a.date)) ? [{ header: 'Attendance', cell: (p: (typeof a.participants)[number]) => <span className="flex gap-1">{(['Present', 'Absent'] as const).map((v) => <Button key={v} size="sm" variant={p.attendance === v ? 'default' : 'outline'} aria-pressed={p.attendance === v} onClick={() => act('PUT', `/activities/${a.id}/participants/${p.studentId}`, `Marked ${v.toLowerCase()}`, { attendance: v })}>{v}</Button>)}</span> }] : []),
         ]}
       />
     </Panel>
@@ -157,7 +158,7 @@ function Budget({ a }: { a: Activity }) {
           { header: 'Planned', cell: (b) => inr(b.planned), sort: (b) => b.planned, align: 'right' },
           { header: 'Actual', cell: (b) => (b.actual ? <span className={b.actual > b.planned ? 'text-destructive font-medium' : ''}>{inr(b.actual)}</span> : <span className="text-muted-foreground">Not spent</span>), sort: (b) => b.actual, align: 'right' },
         ]}
-        rowActions={(b) => <RecordActions name={b.head} onEdit={() => openBudgetForm(a, b.id)} onDelete={() => (patch(a.id, { budget: a.budget.filter((x) => x.id !== b.id) }), toast.success(`Deleted "${b.head}"`))} />}
+        rowActions={(b) => <RecordActions name={b.head} onEdit={() => openBudgetForm(a, b.id)} onDelete={() => (BACKEND ? void act('DELETE', `/activities/${a.id}/budget/${b.id}`, `Deleted "${b.head}"`) : (patch(a.id, { budget: a.budget.filter((x) => x.id !== b.id) }), toast.success(`Deleted "${b.head}"`)))} />}
       />
     </Panel>
   )

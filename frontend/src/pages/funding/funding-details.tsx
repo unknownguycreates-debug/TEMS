@@ -7,15 +7,18 @@ import { Member } from '@/components/common/member'
 import { RecordActions } from '@/components/common/record-actions'
 import { StatusBadge } from '@/components/common/status-badge'
 import { Button } from '@/components/ui/button'
+import { BACKEND } from '@/lib/api'
 import { fmtDate, relativeDay } from '@/lib/dates'
 import { inr, pct } from '@/lib/format'
 import { isFundingOpen, used } from '@/lib/metrics'
 import { openFundingForm, openReceiptForm, openSpendingForm } from '@/lib/record-forms'
+import { act } from '@/lib/records'
 import { NotFound } from '@/pages/not-found'
 import { store, useCurrentUser, useDB } from '@/store/store'
 import type { Funding, FundingStatus } from '@/types'
 
 function setStatus(f: Funding, status: FundingStatus) {
+  if (BACKEND) return void act('PUT', `/funding/${f.id}/status`, `Marked as ${status.toLowerCase()}`, { status })
   store.update('funding', f.id, { status })
   if (status === 'Applied') store.notify({ title: 'Funding applied for', body: f.title, audience: 'faculty', link: `/funding/${f.id}` })
   toast.success(`Marked as ${status.toLowerCase()}`)
@@ -55,7 +58,7 @@ export default function FundingDetails() {
                 { header: 'Date', cell: (s) => fmtDate(s.date), sort: (s) => s.date },
                 { header: 'Amount', cell: (s) => inr(s.amount), sort: (s) => s.amount, align: 'right' },
               ]}
-              rowActions={f.status === 'Approved' ? (s) => <RecordActions name={s.head} onDelete={() => (store.update('funding', f.id, { spending: f.spending.filter((x) => x.id !== s.id) }), toast.success(`Deleted "${s.head}"`))} /> : undefined}
+              rowActions={f.status === 'Approved' ? (s) => <RecordActions name={s.head} onDelete={() => (BACKEND ? void act('DELETE', `/funding/${f.id}/spending/${s.id}`, `Deleted "${s.head}"`) : (store.update('funding', f.id, { spending: f.spending.filter((x) => x.id !== s.id) }), toast.success(`Deleted "${s.head}"`)))} /> : undefined}
               footer={f.received > 0 && <div className="border-t px-5 py-3"><Meter label="Fund used" value={pct(used(f), f.received)} /></div>}
             />
           ) : <p className="text-muted-foreground px-5 pb-6">{f.status === 'Rejected' ? 'This application was not approved.' : 'Tracking starts once the funding is approved.'}</p>}

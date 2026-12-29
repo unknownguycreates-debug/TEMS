@@ -10,6 +10,16 @@ import { emailOfLink, forgotPassword, login, setPassword } from '@/lib/account'
 import { messageOf } from '@/lib/api'
 import { useSession } from '@/store/store'
 
+/** The logins the backend makes on your own computer (see backend/README.md). Left out of the built website. */
+const SAMPLE_LOGINS = import.meta.env.DEV
+  ? [
+      { who: 'Faculty Advisor', login: 'advisor@tems.local' },
+      { who: 'Head of Department', login: 'hod@tems.local' },
+      { who: 'Ishita (student)', login: 'ishita@tems.local' },
+      { who: 'Aarav (student)', login: 'aarav@tems.local' },
+    ]
+  : []
+
 /** A small form that waits for the backend, and shows a refusal above its button. */
 function BackendForm({ submitLabel, onSubmit, children }: { submitLabel: string; onSubmit: () => Promise<unknown>; children: ReactNode }) {
   const [error, setError] = useState('')
@@ -64,6 +74,16 @@ export function PasswordLogin() {
         <TextField id="password" label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPass(e.target.value)} />
       </BackendForm>
       <Button variant="link" className="mt-3 px-0" onClick={() => setForgot('asking')}>Forgot password?</Button>
+      {SAMPLE_LOGINS.length > 0 && (
+        <div className="mt-6 grid gap-2">
+          <p className="text-muted-foreground text-[13px]">Sample logins, for testing</p>
+          <div className="grid grid-cols-2 gap-2">
+            {SAMPLE_LOGINS.map((s) => (
+              <Button key={s.login} type="button" variant="outline" onClick={() => { setName(s.login); setPass('tems-local-123') }}>{s.who}</Button>
+            ))}
+          </div>
+        </div>
+      )}
     </SignInLayout>
   )
 }

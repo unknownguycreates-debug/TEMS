@@ -1,6 +1,8 @@
 import { toast } from 'sonner'
 import { openForm } from '@/components/common/dialogs'
+import { BACKEND } from '@/lib/api'
 import { today } from '@/lib/dates'
+import { change } from '@/lib/records'
 import { studentOptions } from '@/lib/record-forms'
 import { store } from '@/store/store'
 import type { AttendanceSession, Student } from '@/types'
@@ -57,6 +59,9 @@ function markPresent(student: Student, code: string, collegeId: string): { title
   return { title: activity!.title }
 }
 
+/** Sessions are still kept in this browser. Event codes are checked by the backend. */
+const isSessionCode = (code: string) => store.get().sessions.some((s) => s.code && s.code === clean(code))
+
 export function openAttendanceForm(student: Student, values: { code: string; collegeId: string } = { code: '', collegeId: student.enrollment }) {
   openForm({
     title: 'Mark my attendance', description: 'The Faculty Advisor or the event team tells you the code.', submitLabel: 'Mark me present', values,
@@ -64,8 +69,11 @@ export function openAttendanceForm(student: Student, values: { code: string; col
       { name: 'code', label: 'Session code', half: true },
       { name: 'collegeId', label: 'College ID', half: true },
     ],
-    onSubmit: ({ code, collegeId }) => {
-      const result = markPresent(student, code, collegeId)
+    send: BACKEND ? async (v) => {
+      if (!isSessionCode(v.code)) v.title = (await change<{ title: string }>('POST', '/attendance', { code: v.code, collegeId: v.collegeId })).title
+    } : undefined,
+    onSubmit: ({ code, collegeId, title }) => {
+      const result = title ? { title } : markPresent(student, code, collegeId)
       if ('title' in result) return toast.success(`You are marked present for ${result.title}`)
       toast.error(result.error)
       openAttendanceForm(student, { code, collegeId })

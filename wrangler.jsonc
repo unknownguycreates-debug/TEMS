@@ -6,5 +6,7 @@
     "directory": "./frontend/dist",
     // Opens the app for page links such as /login.
     "not_found_handling": "single-page-application"
-  }
+  },
+  // Lets Cloudflare publish a separate preview of other branches. The live website is not affected.
+  "previews": {}
 }

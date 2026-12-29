@@ -2,7 +2,6 @@ import { formatDistanceToNow } from 'date-fns'
 import { Check, KeyRound, Pencil, Plus, Send, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { toast } from 'sonner'
 import { Facts, Meter, PageHeader, Panel, PanelLink, RouteTabs, RowList, StatStrip } from '@/components/common/blocks'
 import { CodePanel } from '@/components/common/code-panel'
 import { DataTable } from '@/components/common/data-table'
@@ -14,14 +13,13 @@ import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { daysUntil, fmtDate, fmtShort, fmtTime, relativeDay } from '@/lib/dates'
-import { canClose, canEnter, closeEvent, countOf, endEventCode, openEventTaskForm, openRegisterForm, openTeamForm, postUpdate, removeTask, setAttendance, setFiles, setTaskStatus, startEventCode } from '@/lib/events'
+import { canClose, canEnter, canMoveTask, closeEvent, countOf, endEventCode, EVENT_TASK_STATUSES as STATUSES, isLate, openEventTaskForm, openRegisterForm, openTeamForm, postUpdate, removeTask, setAttendance, setFiles, setTaskStatus, startEventCode } from '@/lib/events'
 import { pct } from '@/lib/format'
+import { useLiveRecords } from '@/lib/records'
 import { NotFound } from '@/pages/not-found'
 import { useCurrentUser, useDB, useStudentLookup } from '@/store/store'
 import type { Activity, EventDashboard as EventRecord, EventTask } from '@/types'
 
-const STATUSES: EventTask['status'][] = ['To do', 'In progress', 'Done']
-const isLate = (t: EventTask) => t.status !== 'Done' && daysUntil(t.due) < 0
 interface Props {
   e: EventRecord
   a: Activity
@@ -35,6 +33,7 @@ export default function EventDashboard() {
   const navigate = useNavigate()
   const e = db.events.find((x) => x.id === id && canEnter(x, user))
   const a = db.activities.find((x) => x.id === e?.activityId)
+  useLiveRecords()
   if (!e || !a) return <NotFound what="event dashboard" />
   const report = db.eventReports.find((r) => r.activityId === a.id)
   const base = `/events/${e.id}`
@@ -114,7 +113,7 @@ function Registrations({ e, a }: Props) {
           <Button disabled={!eventDay || !a.participants.length} onClick={() => startEventCode(e)}><KeyRound />Start attendance</Button>
         </Panel>
       )}
-      <Panel title="Registered members" description="Students register from the Activities page" action={open && <Button size="sm" variant="outline" onClick={() => openRegisterForm(a)}><Plus />Register member</Button>} flush>
+      <Panel title="Registered members" description="Students register from the Activities page" action={open && <Button size="sm" variant="outline" onClick={() => openRegisterForm(e, a)}><Plus />Register member</Button>} flush>
         <DataTable
           rows={a.participants.map((p) => ({ ...p, id: p.studentId }))}
           search={(p) => name(p.studentId)}
@@ -127,8 +126,8 @@ function Registrations({ e, a }: Props) {
           ]}
           rowActions={open && eventDay ? (p) => (
             <>
-              <Button size="sm" variant={p.attendance === 'Present' ? 'secondary' : 'outline'} aria-pressed={p.attendance === 'Present'} onClick={() => setAttendance(a, p.studentId, 'Present')}><Check />Present</Button>
-              <Button size="sm" variant={p.attendance === 'Absent' ? 'secondary' : 'outline'} aria-pressed={p.attendance === 'Absent'} onClick={() => setAttendance(a, p.studentId, 'Absent')}><X />Absent</Button>
+              <Button size="sm" variant={p.attendance === 'Present' ? 'secondary' : 'outline'} aria-pressed={p.attendance === 'Present'} onClick={() => setAttendance(e, a, p.studentId, 'Present')}><Check />Present</Button>
+              <Button size="sm" variant={p.attendance === 'Absent' ? 'secondary' : 'outline'} aria-pressed={p.attendance === 'Absent'} onClick={() => setAttendance(e, a, p.studentId, 'Absent')}><X />Absent</Button>
             </>
           ) : undefined}
         />
@@ -139,19 +138,21 @@ function Registrations({ e, a }: Props) {
 
 function Tasks({ e }: Props) {
   const { name } = useStudentLookup()
-  const open = e.status === 'Open'
+  const user = useCurrentUser()
+  // Only the Faculty Advisor and HOD give and change tasks. A student sets the status of their own.
+  const canChange = user.manages && e.status === 'Open'
   return (
-    <Panel title="Event tasks" description="Only for this event, and separate from sprints" action={open && <Button size="sm" onClick={() => openEventTaskForm(e)}><Plus />Add task</Button>} flush>
+    <Panel title="Event tasks" description="Given by the Faculty Advisor for this event. Also shown on the Tasks page" action={canChange && <Button size="sm" onClick={() => openEventTaskForm(e)}><Plus />Add task</Button>} flush>
       <DataTable
         rows={[...e.tasks].sort((x, y) => x.due.localeCompare(y.due))}
-        empty={{ title: 'No event tasks yet', body: 'Add what needs to be done, and who does it.' }}
+        empty={{ title: 'No event tasks yet', body: canChange ? 'Add what needs to be done, and who does it.' : 'The Faculty Advisor adds them here.' }}
         columns={[
           { header: 'Task', cell: (t) => <span className="block max-w-80 font-medium whitespace-normal">{t.title}</span>, sort: (t) => t.title },
           { header: 'Who', cell: (t) => <Member id={t.studentId} />, sort: (t) => name(t.studentId) },
           { header: 'Due', cell: (t) => <span className={isLate(t) ? 'text-destructive font-semibold whitespace-nowrap' : 'whitespace-nowrap'}>{fmtDate(t.due)}{isLate(t) && ', overdue'}</span>, sort: (t) => t.due },
           {
             header: 'Status', sort: (t) => STATUSES.indexOf(t.status),
-            cell: (t) => open ? (
+            cell: (t) => canMoveTask(e, t, user) ? (
               <Select value={t.status} onValueChange={(v) => setTaskStatus(e, t.id, v as EventTask['status'])}>
                 <SelectTrigger aria-label={`Status of ${t.title}`} className="h-8 w-34"><SelectValue /></SelectTrigger>
                 <SelectContent>{STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
@@ -159,7 +160,7 @@ function Tasks({ e }: Props) {
             ) : <StatusBadge status={t.status} />,
           },
         ]}
-        rowActions={open ? (t) => <RecordActions name={t.title} onEdit={() => openEventTaskForm(e, t)} onDelete={() => (removeTask(e, t.id), toast.success(`Deleted "${t.title}"`))} /> : undefined}
+        rowActions={canChange ? (t) => <RecordActions name={t.title} onEdit={() => openEventTaskForm(e, t)} onDelete={() => removeTask(e, t)} /> : undefined}
       />
     </Panel>
   )
@@ -169,10 +170,8 @@ function Updates({ e, a }: Props) {
   const user = useCurrentUser()
   const [body, setBody] = useState('')
   const open = e.status === 'Open'
-  const post = () => {
-    postUpdate(e, user, a.title, body.trim())
-    setBody('')
-    toast.success('Posted. The team is notified.')
+  const post = async () => {
+    if (await postUpdate(e, user, a.title, body.trim())) setBody('')
   }
   return (
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">

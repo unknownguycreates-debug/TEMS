@@ -4,7 +4,9 @@ import { Panel } from '@/components/common/blocks'
 import { openForm } from '@/components/common/dialogs'
 import { Member } from '@/components/common/member'
 import { Button } from '@/components/ui/button'
+import { BACKEND } from '@/lib/api'
 import { downloadCertificate } from '@/lib/certificate'
+import { change } from '@/lib/records'
 import { plural, sum } from '@/lib/format'
 import { store, useDB } from '@/store/store'
 import type { Activity, Student } from '@/types'
@@ -22,7 +24,9 @@ const openFeedbackForm = (a: Activity, studentId: string) => {
       { name: 'rating', label: 'How was it?', type: 'select', options: RATINGS.map((label, i) => ({ value: String(i + 1), label })).reverse() },
       { name: 'comment', label: 'What worked, and what should change?', type: 'textarea', optional: true },
     ],
+    send: BACKEND ? ({ rating, comment }) => change('PUT', `/activities/${a.id}/feedback`, { rating: Number(rating), comment }) : undefined,
     onSubmit: ({ rating, comment }) => {
+      if (BACKEND) return void toast.success('Thank you for your feedback')
       store.update('activities', a.id, (x) => ({ feedback: [...x.feedback.filter((f) => f.studentId !== studentId), { studentId, rating: Number(rating), comment }] }))
       toast.success('Thank you for your feedback')
     },

@@ -1,0 +1,117 @@
+package org.tems.service;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.tems.dao.AuditLogDao;
+import org.tems.dto.FundingDtos.Funding;
+import org.tems.dto.FundingDtos.Save;
+import org.tems.dto.FundingDtos.Spend;
+import org.tems.dto.FundingDtos.Spending;
+import org.tems.exception.ApiException;
+import org.tems.service.Viewers.Viewer;
+
+/** Money for the branch. Students see what is posted and whether it is open, never the branch's money. */
+@Service
+@Transactional
+public class FundingService {
+    private record Held(String title, String status, BigDecimal received) {}
+
+    private final JdbcClient jdbc;
+    private final AuditLogDao audit;
+
+    FundingService(JdbcClient jdbc, AuditLogDao audit) {
+        this.jdbc = jdbc;
+        this.audit = audit;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Funding> all(Viewer viewer) {
+        record Row(UUID fundingId, UUID id, LocalDate date, String head, BigDecimal amount) {}
+        var spending = jdbc.sql("select funding_id, id, date, head, amount from funding_spending order by date, added").query(Row.class).list()
+                .stream().collect(Collectors.groupingBy(Row::fundingId));
+        boolean full = viewer.manages();
+        return jdbc.sql("select * from funding order by deadline, title")
+                .query((row, n) -> {
+                    UUID id = row.getObject("id", UUID.class);
+                    UUID owner = row.getObject("owner_id", UUID.class);
+                    String status = row.getString("status");
+                    return new Funding(id, row.getString("title"), row.getString("provider"), row.getString("type"), row.getBigDecimal("amount"),
+                            row.getString("eligibility"), row.getString("link"), row.getObject("deadline", LocalDate.class),
+                            full || status.equals("Open") ? status : "Closed", owner == null ? "" : owner.toString(),
+                            full ? row.getBigDecimal("received") : BigDecimal.ZERO,
+                            full ? spending.getOrDefault(id, List.of()).stream().map(s -> new Spending(s.id(), s.date(), s.head(), s.amount())).toList() : List.of());
+                }).list();
+    }
+
+    public UUID add(Viewer viewer, Save body) {
+        UUID id = UUID.randomUUID();
+        jdbc.sql("insert into funding (id, title, provider, type, amount, eligibility, link, deadline, owner_id, status) values (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Open')")
+                .params(id, body.title().strip(), body.provider().strip(), body.type(), body.amount(), body.eligibility().strip(), body.link(), body.deadline(), body.ownerId()).update();
+        audit.add(viewer.userId(), "funding added", body.title());
+        return id;
+    }
+
+    public void change(Viewer viewer, UUID id, Save body) {
+        find(id);
+        jdbc.sql("update funding set title = ?, provider = ?, type = ?, amount = ?, eligibility = ?, link = ?, deadline = ?, owner_id = ? where id = ?")
+                .params(body.title().strip(), body.provider().strip(), body.type(), body.amount(), body.eligibility().strip(), body.link(), body.deadline(), body.ownerId(), id).update();
+        audit.add(viewer.userId(), "funding changed", body.title());
+    }
+
+    public void delete(Viewer viewer, UUID id) {
+        Held held = find(id);
+        jdbc.sql("delete from funding where id = ?").param(id).update();
+        audit.add(viewer.userId(), "funding deleted", held.title());
+    }
+
+    /** Open, then applied, then approved or rejected. An approved one is closed once money came in. */
+    public void status(Viewer viewer, UUID id, String next) {
+        Held held = find(id);
+        boolean allowed = switch (next) {
+            case "Applied" -> held.status().equals("Open");
+            case "Approved", "Rejected" -> held.status().equals("Applied");
+            case "Closed" -> held.status().equals("Approved") && held.received().signum() > 0;
+            default -> false;
+        };
+        if (!allowed) throw ApiException.invalid("This cannot be marked as " + next.toLowerCase() + " now.");
+        jdbc.sql("update funding set status = ? where id = ?").params(next, id).update();
+        audit.add(viewer.userId(), "funding " + next.toLowerCase(), held.title());
+    }
+
+    public void received(Viewer viewer, UUID id, BigDecimal amount) {
+        Held held = approved(id);
+        jdbc.sql("update funding set received = ? where id = ?").params(amount, id).update();
+        audit.add(viewer.userId(), "money received recorded", held.title());
+    }
+
+    public void spend(Viewer viewer, UUID id, Spend body) {
+        Held held = approved(id);
+        if (held.received().signum() == 0) throw ApiException.invalid("Record the money received first.");
+        jdbc.sql("insert into funding_spending (id, funding_id, date, head, amount) values (?, ?, ?, ?, ?)")
+                .params(UUID.randomUUID(), id, body.date(), body.head().strip(), body.amount()).update();
+        audit.add(viewer.userId(), "spending recorded", held.title());
+    }
+
+    public void removeSpending(Viewer viewer, UUID id, UUID entry) {
+        Held held = approved(id);
+        jdbc.sql("delete from funding_spending where id = ? and funding_id = ?").params(entry, id).update();
+        audit.add(viewer.userId(), "spending deleted", held.title());
+    }
+
+    private Held approved(UUID id) {
+        Held held = find(id);
+        if (!held.status().equals("Approved")) throw ApiException.invalid("Money is tracked only while the funding is approved.");
+        return held;
+    }
+
+    private Held find(UUID id) {
+        return jdbc.sql("select title, status, received from funding where id = ? for update").param(id).query(Held.class).optional()
+                .orElseThrow(() -> ApiException.notFound("funding record"));
+    }
+}

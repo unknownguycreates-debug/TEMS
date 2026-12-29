@@ -9,7 +9,7 @@ import { clearFiles } from '@/lib/files'
 import { uid } from '@/lib/format'
 import { isEligible } from '@/lib/eligibility'
 import { latestMessages, previewOf, unreadFor } from '@/lib/messages'
-import type { Collection, Database, Notification, Reminder, Session, Staff, Stakeholder, Student } from '@/types'
+import type { Collection, Database, Notification, Position, Reminder, Session, Staff, Stakeholder, Student } from '@/types'
 
 const DB_KEY = BACKEND ? 'sb-portal-backend-v1' : 'sb-portal-db-v2'
 const SESSION_KEY = 'sb-portal-session-v2'
@@ -55,8 +55,13 @@ const upgrade = (saved: Database): Database => {
   }
 }
 
+/** With the backend, these come from it and are not left behind in the browser. */
+const ON_SERVER = ['staff', 'students', 'positions', 'achievements', 'activities', 'academic', 'funding', 'events', 'eventReports'] as const
+type OnServer = Pick<Database, (typeof ON_SERVER)[number]>
+const serverPart = (from?: Database) => Object.fromEntries(ON_SERVER.map((k) => [k, from?.[k] ?? []])) as unknown as OnServer
+
 const saved = read<Database>(DB_KEY)
-let db: Database = BACKEND ? { ...createEmpty(), ...saved } : saved ? upgrade(saved) : createSeed()
+let db: Database = BACKEND ? { ...createEmpty(), ...saved, ...serverPart() } : saved ? upgrade(saved) : createSeed()
 /** Each window keeps its own login, so the two sides of a chat can be open side by side. A new window starts with the last login used. */
 const ownSession = () => {
   try {
@@ -86,8 +91,7 @@ const emit = () => listeners.forEach((l) => l())
 
 const commit = (next: Database) => {
   db = next
-  // People come from the backend and are not left behind in the browser.
-  if (!write(DB_KEY, BACKEND ? { ...db, staff: [], students: [] } : db)) toast.error('This browser is out of space, so the last change will not survive a refresh.', { id: 'storage' })
+  if (!write(DB_KEY, BACKEND ? { ...db, ...serverPart() } : db)) toast.error('This browser is out of space, so the last change will not survive a refresh.', { id: 'storage' })
   emit()
 }
 
@@ -95,7 +99,7 @@ const commit = (next: Database) => {
 window.addEventListener('storage', (e) => {
   const next = e.key === DB_KEY && read<Database>(DB_KEY)
   if (!next) return
-  db = BACKEND ? { ...next, staff: db.staff, students: db.students } : upgrade(next)
+  db = BACKEND ? { ...next, ...serverPart(db) } : upgrade(next)
   emit()
 })
 
@@ -134,8 +138,15 @@ export const store = {
 }
 
 /** Shows the people the backend sent. */
-export const setPeople = (staff: Staff[], students: Student[]) => {
-  db = { ...db, staff, students }
+export const setPeople = (staff: Staff[], students: Student[], positions: Position[]) => {
+  db = { ...db, staff, students, positions }
+  emit()
+}
+
+/** Shows the records the backend sent. Which reminders were read is still remembered in this browser. */
+export const setRecords = (records: Pick<Database, 'achievements' | 'activities' | 'academic' | 'funding' | 'events' | 'eventReports'>) => {
+  const read = new Map(db.activities.map((a) => [a.id, a.reminderReadBy]))
+  db = { ...db, ...records, activities: records.activities.map((a) => ({ ...a, reminderReadBy: read.get(a.id) ?? [] })) }
   emit()
 }
 

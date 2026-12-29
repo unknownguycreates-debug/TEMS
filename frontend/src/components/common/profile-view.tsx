@@ -10,6 +10,7 @@ import { StatusBadge } from '@/components/common/status-badge'
 import { VerifyActions } from '@/components/common/verify-actions'
 import { AttachedFiles } from '@/components/common/file-upload'
 import { Button } from '@/components/ui/button'
+import { savePhoto } from '@/lib/account'
 import { BACKEND } from '@/lib/api'
 import { fmtDate } from '@/lib/dates'
 import { attendedBy, conductedBy, pastPositionsOf, positionsOf } from '@/lib/metrics'
@@ -61,7 +62,7 @@ export function ProfileView({ student: s }: { student: Student }) {
         role={positions.map((p) => p.name).join(', ') || 'Member'}
         detail={`${s.department}, year ${s.year}`}
         links={<ProfileLinks person={s} className="mt-2.5" />}
-        controls={!BACKEND && (own || staff) && <PhotoUpload photo={s.photo} onChange={(photo) => patch({ photo })} />}
+        controls={(own || staff) && <PhotoUpload photo={s.photo} onChange={(photo) => (BACKEND ? savePhoto(photo, own ? undefined : s.id) : patch({ photo }))} />}
         action={staff ? <div className="flex flex-wrap gap-2"><Button asChild><Link to={`/messages/${s.id}`}><MessagesSquare />Message</Link></Button><Button variant="outline" onClick={() => openStudentForm(s)}><Pencil />Edit profile</Button></div> : own ? <Button variant="outline" onClick={() => openOwnDetailsForm(s, patch, 'Other members can see your email, phone, GitHub and LinkedIn.')}><Pencil />Edit my details</Button> : undefined}
       />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">

@@ -8,12 +8,14 @@ import { DataTable } from '@/components/common/data-table'
 import { confirmAction } from '@/components/common/dialogs'
 import { openEmail } from '@/components/common/email-dialog'
 import { Member } from '@/components/common/member'
-import { TaskBoard } from '@/components/common/task-board'
+import { EventTaskCards, TaskBoard } from '@/components/common/task-board'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { daysUntil, fmtDate, relativeDay, today } from '@/lib/dates'
 import { EMAIL_TEMPLATES } from '@/lib/email-templates'
+import { eventTasksFor, isLate } from '@/lib/events'
 import { pct, plural } from '@/lib/format'
+import { useLiveRecords } from '@/lib/records'
 import { burndown, currentSprint, donePoints, emailPlan, isOverdue, openCarryOverForm, openSprintForm, openTaskForm, pointsOf } from '@/lib/tasks'
 import { store, useCurrentUser, useDB, useStudentLookup } from '@/store/store'
 import type { Sprint, Task } from '@/types'
@@ -22,10 +24,27 @@ type View = 'board' | 'progress' | 'emails'
 
 export default function Tasks({ view = 'board' }: { view?: View }) {
   const db = useDB()
-  const { student: me, manages } = useCurrentUser()
+  const user = useCurrentUser()
+  const { student: me, manages } = user
+  useLiveRecords()
   const [picked, setPicked] = useState('')
   const sprint = db.sprints.find((s) => s.id === picked) ?? currentSprint(db.sprints)
   const title = me ? 'My tasks' : 'Tasks and sprints'
+  // An event task is on the board of the sprint its due date falls in. The rest are listed apart, so none is hidden.
+  const inSprint = (t: { due: string }, s: Sprint) => t.due >= s.start && t.due <= s.end
+  const allEventTasks = eventTasksFor(db, user)
+  const eventTasks = sprint ? allEventTasks.filter((t) => inSprint(t, sprint)) : []
+  const outside = allEventTasks.filter((t) => !db.sprints.some((s) => inSprint(t, s)))
+  const outsidePanel = view === 'board' && outside.length > 0 && (
+    <Panel title="Event tasks" description={db.sprints.length ? 'Due on a date that no sprint covers' : 'From the event dashboards'}><EventTaskCards tasks={outside} /></Panel>
+  )
+  if (!sprint && outsidePanel)
+    return (
+      <div className="grid grid-cols-1 gap-6">
+        <PageHeader title={title} description={me ? 'Your work for the events that are open now.' : 'Create a sprint to plan work other than events.'} actions={manages && <Button onClick={() => openSprintForm(undefined, setPicked)}><Plus />New sprint</Button>} />
+        {outsidePanel}
+      </div>
+    )
   if (!sprint)
     return (
       <div className="grid grid-cols-1 gap-6">
@@ -71,11 +90,12 @@ export default function Tasks({ view = 'board' }: { view?: View }) {
             { label: 'Points done', value: `${donePoints(tasks)} of ${pointsOf(tasks)}`, note: `${pct(donePoints(tasks), pointsOf(tasks))}% of the sprint` },
             sprint.start > today() ? { label: 'Starts', value: relativeDay(sprint.start) } : { label: 'Days left', value: Math.max(0, left), note: left < 0 ? 'Sprint has ended' : undefined },
             { label: 'In review', value: tasks.filter((t) => t.status === 'In review').length },
-            { label: 'Overdue', value: tasks.filter(isOverdue).length },
+            { label: 'Overdue', value: tasks.filter(isOverdue).length + eventTasks.filter(isLate).length, note: eventTasks.some(isLate) ? `${eventTasks.filter(isLate).length} from events` : undefined },
           ]}
         />
       )}
-      {view === 'board' && <TaskBoard tasks={tasks} />}
+      {view === 'board' && <TaskBoard tasks={tasks} eventTasks={eventTasks} />}
+      {outsidePanel}
       {view === 'board' && manages && tasks.length > 0 && (
         <Panel title="Burndown" description="Story points left at the end of each day">
           <TrendLine data={burndown(sprint, tasks)} x="day" series={[{ key: 'left', label: 'Points left' }, { key: 'ideal', label: 'Steady pace', color: 'var(--chart-muted)' }]} label={`Burndown of ${sprint.name}`} />

@@ -1,7 +1,7 @@
-# For your own computer: the database and test inbox from docker-compose.yml. Never use this profile on a server.
+# For your own computer: a PostgreSQL database and a test inbox (see README.md). Never use this profile on a server.
 spring:
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5433/tems}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/tems}
     username: tems
     password: tems-local
   mail:
@@ -11,12 +11,10 @@ spring:
       mail.smtp.auth: false
       mail.smtp.starttls.required: false
 
-server:
-  servlet:
-    session:
-      cookie:
-        secure: false # http://localhost has no HTTPS
-
 tems:
+  files-dir: data/files
+  jwt:
+    secret: local-only-secret-never-use-on-a-server
+    secure-cookie: false # http://localhost has no HTTPS
   website: http://localhost:5173
   mail-from: IEEE TEMS <portal@tems.local>
