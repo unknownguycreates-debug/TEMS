@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
-import { Credits, PartnerLogos } from '@/components/layout/brand'
+import { ManagedBy, PartnerLogos } from '@/components/layout/brand'
 import { CommandSearch } from '@/components/layout/command-search'
 import { SidebarContent } from '@/components/layout/sidebar'
 import { Topbar } from '@/components/layout/topbar'
@@ -57,7 +57,7 @@ export function AppLayout() {
         <footer className="bg-card border-t">
           <div className="mx-auto flex w-full max-w-[1360px] flex-wrap items-center justify-between gap-x-8 gap-y-4 px-4 py-4 md:px-6 lg:px-8">
             <PartnerLogos />
-            <Credits className="max-w-sm" />
+            <ManagedBy className="max-w-sm" />
           </div>
         </footer>
       </div>

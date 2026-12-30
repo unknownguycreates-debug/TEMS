@@ -1,7 +1,7 @@
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { PersonAvatar } from '@/components/common/blocks'
-import { Logo } from '@/components/layout/brand'
+import { Logo, MADE_BY } from '@/components/layout/brand'
 import { navigationFor } from '@/components/layout/navigation'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -51,6 +51,7 @@ export function SidebarContent({ collapsed = false, onNavigate, onToggle }: { co
           })}
         </ul>
       </nav>
+      {!collapsed && <p className="text-muted-foreground px-4 pt-2 pb-3 text-xs">{MADE_BY}</p>}
       <NavLink to="/profile" onClick={onNavigate} aria-label="My profile" className={cn('hover:bg-muted focus-visible:ring-ring flex items-center gap-2.5 border-t px-4 py-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset', collapsed && 'justify-center px-2')}>
         <PersonAvatar name={user.name} photo={user.photo} className="bg-navy text-white" />
         {!collapsed && <span className="min-w-0"><span className="block truncate font-medium">{user.name}</span><span className="text-muted-foreground block truncate text-xs">{user.subtitle}</span></span>}
