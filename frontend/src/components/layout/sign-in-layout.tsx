@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Credits, Logo, PartnerLogos } from '@/components/layout/brand'
+import { Logo, MADE_BY, ManagedBy, PartnerLogos } from '@/components/layout/brand'
 import { PORTAL_NAME } from '@/lib/constants'
 
 const PILLARS = [
@@ -34,7 +34,8 @@ export function SignInLayout({ title, text, children }: { title: string; text: s
         </div>
         <footer>
           <PartnerLogos />
-          <Credits className="mt-4" />
+          <ManagedBy className="mt-4" />
+          <p className="text-muted-foreground mt-0.5 text-xs">{MADE_BY}</p>
         </footer>
       </main>
     </div>
