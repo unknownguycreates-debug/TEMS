@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Logo, MADE_BY, ManagedBy, PartnerLogos } from '@/components/layout/brand'
+import { ThemeToggle } from '@/components/layout/theme-toggle'
 import { PORTAL_NAME } from '@/lib/constants'
 
 const PILLARS = [
@@ -25,7 +26,10 @@ export function SignInLayout({ title, text, children }: { title: string; text: s
         </dl>
       </section>
       <main className="bg-card flex flex-col px-5 py-8 sm:px-10 lg:px-16">
-        <Logo name="tems" className="h-20 self-start sm:h-24" />
+        <div className="flex items-start justify-between gap-4">
+          <Logo name="tems" className="h-20 sm:h-24 dark:rounded-lg dark:bg-white dark:p-2" />
+          <ThemeToggle />
+        </div>
         <div className="my-auto w-full max-w-lg py-8">
           <h1 className="text-xl font-semibold lg:hidden">{PORTAL_NAME}</h1>
           <h2 className="mt-2 text-2xl font-semibold tracking-tight lg:mt-0">{title}</h2>

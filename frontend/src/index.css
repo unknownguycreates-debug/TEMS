@@ -5,6 +5,9 @@
 @import '@fontsource/public-sans/600.css';
 @import '@fontsource/public-sans/700.css';
 
+/* Dark mode follows the switch in the portal, not the computer's setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Design tokens. Navy carries text and structure, IEEE-inspired blue carries action. */
 :root {
   --radius: 0.5rem;
@@ -37,6 +40,38 @@
   --chart-3: #1f9d78;
   --chart-4: #7a5ac2;
   --chart-muted: #c3d3e1;
+}
+.dark {
+  color-scheme: dark;
+  --background: #0a1728;
+  --foreground: #e6edf5;
+  --card: #11233a;
+  --card-foreground: #e6edf5;
+  --popover: #162b45;
+  --popover-foreground: #e6edf5;
+  --primary: #62b5e5;
+  --primary-foreground: #06192e;
+  --secondary: #173753;
+  --secondary-foreground: #a9d6f2;
+  --muted: #1a2f49;
+  --muted-foreground: #a0b2c7;
+  --accent: #1b3a57;
+  --accent-foreground: #cfe8f8;
+  --destructive: #f28b82;
+  --border: #263b54;
+  --input: #3d546f;
+  --ring: #62b5e5;
+  --navy: #1c3d61;
+  --success: #72d2ab;
+  --success-soft: #12382f;
+  --warning: #f0bc62;
+  --warning-soft: #3a2d14;
+  --danger-soft: #432322;
+  --chart-1: #4ba3dc;
+  --chart-2: #e69a2e;
+  --chart-3: #35b28c;
+  --chart-4: #a48ae0;
+  --chart-muted: #3d546f;
 }
 
 @theme inline {
