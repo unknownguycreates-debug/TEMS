@@ -22,7 +22,7 @@ interface Certificate {
 
 /** One landscape A4 page. The PDF library loads only when someone downloads it. */
 export async function downloadCertificate({ student, activity, date, advisor }: Certificate) {
-  const [{ jsPDF }, chapter, ...partners] = await Promise.all([import('jspdf'), loadImage(tems), loadImage(studentBranch), loadImage(acropolis), loadImage(csit), loadImage(cyberSecurity)])
+  const [{ jsPDF }, chapter, ...partners] = await Promise.all([import('jspdf'), loadImage(tems), loadImage(acropolis), loadImage(studentBranch), loadImage(csit), loadImage(cyberSecurity)])
   const doc = new jsPDF({ orientation: 'landscape' })
   const middle = doc.internal.pageSize.getWidth() / 2
   const widthAt = (img: HTMLImageElement, height: number) => (img.naturalWidth / img.naturalHeight) * height
