@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
-import { Logo, PartnerLogos } from '@/components/layout/brand'
-import { BACKEND } from '@/lib/api'
+import { Credits, Logo, PartnerLogos } from '@/components/layout/brand'
 import { PORTAL_NAME } from '@/lib/constants'
 
 const PILLARS = [
@@ -35,7 +34,7 @@ export function SignInLayout({ title, text, children }: { title: string; text: s
         </div>
         <footer>
           <PartnerLogos />
-          <p className="text-muted-foreground mt-4 text-xs">{BACKEND ? '' : 'Student branch prototype with sample data. '}This is not an official IEEE product.</p>
+          <Credits className="mt-4" />
         </footer>
       </main>
     </div>
