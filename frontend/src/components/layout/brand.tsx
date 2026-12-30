@@ -3,6 +3,7 @@ import csit from '@/assets/logos/csit.png'
 import cyberSecurity from '@/assets/logos/cyber-security.png'
 import studentBranch from '@/assets/logos/ieee-student-branch.png'
 import tems from '@/assets/logos/ieee-tems.png'
+import { BACKEND } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 /** The branch logos exactly as supplied. They always sit on white. */
@@ -25,6 +26,16 @@ export function PartnerLogos({ className }: { className?: string }) {
       <Logo name="studentBranch" className="h-11" />
       <Logo name="csit" className="h-12" />
       <Logo name="cyberSecurity" className="h-10" />
+    </div>
+  )
+}
+
+/** Who runs the portal and who made it. The demo also says that its people are made up. */
+export function Credits({ className }: { className?: string }) {
+  return (
+    <div className={cn('text-muted-foreground grid gap-0.5 text-xs', className)}>
+      <p>{BACKEND ? '' : 'Demo with sample data. '}Managed by the IEEE TEMS Student Branch Chapter, AITR, Indore.</p>
+      <p>© Team CORE_401</p>
     </div>
   )
 }
