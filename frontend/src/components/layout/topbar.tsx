@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DEMO_STUDENT_ID } from '@/data/seed'
+import { ThemeToggle } from '@/components/layout/theme-toggle'
 import { logout, openPasswordForm } from '@/lib/account'
 import { BACKEND, messageOf } from '@/lib/api'
 import { FACULTY_LABEL, STUDENT_LABEL } from '@/lib/constants'
@@ -53,7 +54,7 @@ function NotificationMenu() {
       <PopoverTrigger asChild>
         <Button variant="ghost" size="icon" className="relative" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}>
           <Bell />
-          {unread > 0 && <span className="bg-destructive absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white">{unread}</span>}
+          {unread > 0 && <span className="bg-destructive absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white dark:text-background">{unread}</span>}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-88 max-w-[calc(100vw-2rem)] p-0">
@@ -109,6 +110,7 @@ export function Topbar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () 
         <SelectTrigger aria-label="Academic year" className="hidden h-9 sm:flex"><SelectValue /></SelectTrigger>
         <SelectContent>{[currentAY(), currentAY() - 1].map((y) => <SelectItem key={y} value={String(y)}>{ayLabel(y)}</SelectItem>)}</SelectContent>
       </Select>
+      <ThemeToggle />
       <NotificationMenu />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

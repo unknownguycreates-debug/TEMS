@@ -19,7 +19,7 @@ export function SidebarContent({ collapsed = false, onNavigate, onToggle }: { co
       <div className={cn('flex items-start justify-between gap-2 px-4 pt-4 pb-3', collapsed && 'justify-center px-2')}>
         {!collapsed && (
           <div>
-            <Logo name="tems" className="h-14" />
+            <Logo name="tems" className="h-14 dark:rounded-md dark:bg-white dark:p-1" />
             <p className="mt-2 text-[13px] leading-snug font-semibold">{PORTAL_NAME}</p>
             <p className="text-muted-foreground mt-0.5 text-xs">{PORTAL_TAGLINE}</p>
           </div>

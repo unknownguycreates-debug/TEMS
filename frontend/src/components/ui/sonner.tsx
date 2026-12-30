@@ -1,4 +1,5 @@
 
+import { useDark } from "@/lib/theme"
 import {
   CircleCheckIcon,
   InfoIcon,
@@ -11,7 +12,7 @@ import { Toaster as Sonner, type ToasterProps } from "sonner"
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
-      theme="light"
+      theme={useDark() ? "dark" : "light"}
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,

@@ -21,7 +21,7 @@ export function Logo({ name, className }: { name: keyof typeof LOGOS; className?
 
 export function PartnerLogos({ className }: { className?: string }) {
   return (
-    <div className={cn('flex flex-wrap items-center gap-x-8 gap-y-3', className)}>
+    <div className={cn('flex flex-wrap items-center gap-x-8 gap-y-3 dark:w-fit dark:rounded-lg dark:bg-white dark:px-4 dark:py-2', className)}>
       <Logo name="acropolis" className="h-10" />
       <Logo name="studentBranch" className="h-11" />
       <Logo name="csit" className="h-12" />

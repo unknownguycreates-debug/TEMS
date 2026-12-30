@@ -10,7 +10,7 @@ type Row = Record<string, string | number | undefined>
 export const CHART_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)']
 const TICK = { fill: 'var(--muted-foreground)', fontSize: 12 }
 const TIP = {
-  contentStyle: { border: '1px solid var(--border)', borderRadius: 6, fontSize: 13, boxShadow: '0 4px 12px rgb(11 35 65 / 0.08)', padding: '8px 12px' },
+  contentStyle: { background: 'var(--popover)', border: '1px solid var(--border)', borderRadius: 6, fontSize: 13, boxShadow: '0 4px 12px rgb(11 35 65 / 0.08)', padding: '8px 12px' },
   labelStyle: { fontWeight: 600, color: 'var(--foreground)' },
   itemStyle: { color: 'var(--foreground)', padding: 0 },
 }
@@ -62,7 +62,7 @@ export function Columns({ data, x, series, label, height = 240, stacked, format 
             <CartesianGrid vertical={false} stroke="var(--border)" />
             <XAxis dataKey={x} tick={TICK} tickLine={false} axisLine={{ stroke: 'var(--border)' }} interval={0} />
             <YAxis tick={TICK} tickLine={false} axisLine={false} allowDecimals={false} tickFormatter={format} />
-            <Tooltip {...TIP} cursor={{ fill: 'var(--muted)' }} formatter={(v, n) => [format ? format(Number(v)) : String(v), String(n)]} />
+            <Tooltip {...TIP} cursor={{ fill: 'var(--muted)', stroke: 'none' }} formatter={(v, n) => [format ? format(Number(v)) : String(v), String(n)]} />
             {series.map((s, i) => (
               <Bar key={s.key} dataKey={s.key} name={s.label} fill={colorOf(s, i)} maxBarSize={22} stackId={stacked ? 'a' : undefined} stroke="var(--card)" strokeWidth={stacked ? 1 : 0} radius={!stacked || i === series.length - 1 ? [3, 3, 0, 0] : 0} isAnimationActive={false} />
             ))}
@@ -84,7 +84,7 @@ export function RankedBars({ data, x, series, label, height, format }: Cartesian
           <BarChart data={data} layout="vertical" margin={{ top: 0, right: 48, bottom: 0, left: 0 }}>
             <XAxis type="number" hide />
             <YAxis type="category" dataKey={x} tick={{ ...TICK, fill: 'var(--foreground)' }} tickLine={false} axisLine={false} width={150} />
-            <Tooltip {...TIP} cursor={{ fill: 'var(--muted)' }} formatter={(v) => [format ? format(Number(v)) : String(v), s.label]} />
+            <Tooltip {...TIP} cursor={{ fill: 'var(--muted)', stroke: 'none' }} formatter={(v) => [format ? format(Number(v)) : String(v), s.label]} />
             <Bar dataKey={s.key} fill={colorOf(s, 0)} maxBarSize={16} radius={[0, 3, 3, 0]} isAnimationActive={false}>
               <LabelList dataKey={s.key} position="right" formatter={(v) => (format ? format(Number(v)) : String(v))} style={{ fill: 'var(--foreground)', fontSize: 12, fontWeight: 600 }} />
             </Bar>
