@@ -1,4 +1,4 @@
-# IEEE Student Branch Management Portal
+# IEEE TEMS AITR Management Portal
 
 Plan. Execute. Track. Grow. A portal for a student branch: members, activities, event dashboards, attendance, achievements, funding and the academic calendar. It is not an official IEEE product.
 
@@ -310,7 +310,7 @@ netlify.toml          Settings for Netlify
 
 ```
 src/
-  assets/logos/     The four supplied logos
+  assets/logos/     The five supplied logos
   components/ui/    shadcn/ui building blocks
   components/common/  Tables, dialogs, calendar, status badges, uploads
   components/layout/  Sidebar, top bar, search

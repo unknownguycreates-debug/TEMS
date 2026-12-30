@@ -87,10 +87,10 @@ public class AccountService {
     public void invite(User user, String name) {
         if (!user.isActive()) throw ApiException.invalid("This login is switched off. Switch it on first.");
         if (user.getPasswordHash() != null) throw ApiException.invalid(name + " has already set a password.");
-        sendLink(user, Purpose.INVITE, "Your IEEE student branch portal login", """
+        sendLink(user, Purpose.INVITE, "Your IEEE TEMS AITR portal login", """
                 Hello %s,
 
-                You now have a login for the IEEE Student Branch Management Portal. Open this link to set your password:
+                You now have a login for the IEEE TEMS AITR Management Portal. Open this link to set your password:
 
                 %s
 
@@ -105,7 +105,7 @@ public class AccountService {
             sendLink(user, Purpose.RESET, "Set a new password", """
                     Hello,
 
-                    Someone asked for a new password for your login on the IEEE Student Branch Management Portal. Open this link to set one:
+                    Someone asked for a new password for your login on the IEEE TEMS AITR Management Portal. Open this link to set one:
 
                     %2$s
 
@@ -164,7 +164,7 @@ public class AccountService {
         outbox.addFirst(user.getEmail(), "Your portal email was changed", """
                 Hello,
 
-                The email of your IEEE Student Branch Management Portal login was changed to %s. If you did not expect this, tell the Faculty Advisor.
+                The email of your IEEE TEMS AITR Management Portal login was changed to %s. If you did not expect this, tell the Faculty Advisor.
                 """.formatted(email));
         user.setEmail(email);
         // Links sent to the old address must not open the login any more.

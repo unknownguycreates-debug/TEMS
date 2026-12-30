@@ -1,6 +1,7 @@
 import acropolis from '@/assets/logos/acropolis.png'
 import csit from '@/assets/logos/csit.png'
 import cyberSecurity from '@/assets/logos/cyber-security.png'
+import studentBranch from '@/assets/logos/ieee-student-branch.png'
 import tems from '@/assets/logos/ieee-tems.png'
 import { fmtDate } from '@/lib/dates'
 
@@ -21,7 +22,7 @@ interface Certificate {
 
 /** One landscape A4 page. The PDF library loads only when someone downloads it. */
 export async function downloadCertificate({ student, activity, date, advisor }: Certificate) {
-  const [{ jsPDF }, chapter, ...partners] = await Promise.all([import('jspdf'), loadImage(tems), loadImage(acropolis), loadImage(csit), loadImage(cyberSecurity)])
+  const [{ jsPDF }, chapter, ...partners] = await Promise.all([import('jspdf'), loadImage(tems), loadImage(acropolis), loadImage(studentBranch), loadImage(csit), loadImage(cyberSecurity)])
   const doc = new jsPDF({ orientation: 'landscape' })
   const middle = doc.internal.pageSize.getWidth() / 2
   const widthAt = (img: HTMLImageElement, height: number) => (img.naturalWidth / img.naturalHeight) * height
@@ -43,8 +44,8 @@ export async function downloadCertificate({ student, activity, date, advisor }: 
   doc.setFontSize(10).setTextColor(86, 104, 128).text('Faculty Advisor', 232.5, 171, { align: 'center' })
   let x = 28
   for (const logo of partners) {
-    doc.addImage(logo, 'PNG', x, 157, widthAt(logo, 14), 14)
-    x += widthAt(logo, 14) + 8
+    doc.addImage(logo, 'PNG', x, 158, widthAt(logo, 11), 11)
+    x += widthAt(logo, 11) + 8
   }
   doc.setFontSize(8).text('Prototype certificate made with sample data. Not issued by IEEE.', middle, 190, { align: 'center' })
   doc.save(`certificate-${`${student} ${activity}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '')}.pdf`)
