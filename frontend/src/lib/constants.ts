@@ -1,6 +1,6 @@
 import type { AcademicKind, AchievementType, FundingStatus } from '@/types'
 
-export const PORTAL_NAME = 'IEEE Student Branch Management Portal'
+export const PORTAL_NAME = 'IEEE TEMS AITR Management Portal'
 export const PORTAL_TAGLINE = 'Plan. Execute. Track. Grow.'
 export const FACULTY_LABEL = 'Faculty Advisor'
 export const STUDENT_LABEL = 'Member Student'

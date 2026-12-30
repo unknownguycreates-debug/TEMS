@@ -44,5 +44,5 @@ export function fillTemplate(id: TemplateId, { name, advisor, task: t, opportuni
     const list = (heading: string, events: CalendarEvent[]) => (events.length ? [`${heading}\n${events.map((x) => `- ${x.title}: ${x.when}`).join('\n')}`] : [])
     return wrap(`Academic calendar ${c.title}`, `These are the dates still to come in the ${c.title} academic year.`, ...list('College dates', c.events.filter((x) => !x.activity)), ...list('Branch activities', c.events.filter((x) => x.activity)), `The ${PORTAL_NAME} always has the latest dates.`)
   }
-  return wrap('IEEE student branch', '')
+  return wrap('IEEE TEMS AITR', '')
 }
