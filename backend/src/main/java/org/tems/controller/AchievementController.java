@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.tems.dto.AchievementDtos.Achievement;
+import org.tems.dto.AchievementDtos.Archive;
 import org.tems.dto.AchievementDtos.Decision;
 import org.tems.dto.AchievementDtos.Save;
 import org.tems.service.AchievementService;
@@ -61,5 +62,12 @@ class AchievementController {
     @PreAuthorize("hasRole('MANAGER')")
     void decide(@AuthenticationPrincipal String userId, @PathVariable UUID id, @Valid @RequestBody Decision body) {
         records.decide(viewers.of(userId), id, body);
+    }
+
+    @PutMapping("/{id}/archive")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('MANAGER')")
+    void archive(@AuthenticationPrincipal String userId, @PathVariable UUID id, @Valid @RequestBody Archive body) {
+        records.archive(viewers.of(userId), id, body.reason().strip());
     }
 }

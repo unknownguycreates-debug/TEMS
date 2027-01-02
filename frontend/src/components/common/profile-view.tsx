@@ -53,7 +53,7 @@ export function ProfileView({ student: s }: { student: Student }) {
   const tasks = db.tasks.filter((t) => t.studentId === s.id).sort((a, b) => b.due.localeCompare(a.due))
   const conducted = byDate(conductedBy(s.id, db))
   const attended = byDate(attendedBy(s.id, db))
-  const achievements = byDate(db.achievements.filter((a) => a.studentId === s.id && (own || staff || a.status === 'Verified')))
+  const achievements = byDate(db.achievements.filter((a) => a.studentId === s.id && (a.status === 'Verified' || ((own || staff) && a.status !== 'Archived'))))
   const patch = (change: Partial<Student>) => store.update('students', s.id, change)
   return (
     <div className="grid grid-cols-1 gap-6">

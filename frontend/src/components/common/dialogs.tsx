@@ -28,6 +28,8 @@ export interface Field {
   /** Take half the row on wider screens. */
   half?: boolean
   hint?: string
+  /** For files: accept only a PDF, JPG or PNG. */
+  proof?: boolean
   /** For a profile field: the site the profile is on. */
   site?: ProfileSite
   max?: number
@@ -192,7 +194,7 @@ function FormBody({ config }: { config: FormConfig }) {
                       )
                     if (f.type === 'switch')
                       return <label className="flex items-center gap-3"><Switch {...a11y} checked={field.value} onCheckedChange={field.onChange} /><span className="font-medium">{f.label}</span></label>
-                    if (f.type === 'files') return <FileUpload id={id} files={field.value as FileRef[]} onChange={field.onChange} />
+                    if (f.type === 'files') return <FileUpload id={id} proof={f.proof} files={field.value as FileRef[]} onChange={field.onChange} />
                     return <Input {...field} {...a11y} type={f.type === 'profile' ? 'text' : (f.type ?? 'text')} inputMode={f.type === 'number' ? 'numeric' : undefined} />
                   }}
                 />

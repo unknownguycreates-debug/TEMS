@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { PageHeader, Panel, StatStrip } from '@/components/common/blocks'
 import { DataTable } from '@/components/common/data-table'
 import { Member } from '@/components/common/member'
@@ -23,7 +23,7 @@ export default function Achievements() {
   const me = user.student
   const staff = user.manages
   const [view, setView] = useState(me ? 'mine' : 'all')
-  const waitingFirst = (a: { status: string }) => Number(staff && a.status === 'Pending')
+  const waitingFirst = (a: { status: string }) => (a.status === 'Archived' ? -1 : Number(staff && a.status === 'Pending'))
   const rows = achievements
     .filter((a) => (view === 'mine' ? a.studentId === me?.id : inYear(a.date) && (staff || a.status === 'Verified')))
     .sort((a, b) => waitingFirst(b) - waitingFirst(a) || b.date.localeCompare(a.date))
@@ -47,7 +47,7 @@ export default function Achievements() {
           searchLabel="Search achievements"
           filters={[
             { label: 'Type', options: ACHIEVEMENT_TYPES, match: (a, v) => a.type === v },
-            ...(staff || view === 'mine' ? [{ label: 'Status', options: ['Pending', 'Verified', 'Rejected'], match: (a: (typeof rows)[number], v: string) => a.status === v }] : []),
+            ...(staff || view === 'mine' ? [{ label: 'Status', options: ['Pending', 'Verified', 'Rejected', 'Archived'], match: (a: (typeof rows)[number], v: string) => a.status === v }] : []),
           ]}
           empty={{ title: 'No achievements yet', body: view === 'mine' ? 'Add an award, paper, certificate or result with evidence.' : 'Verified achievements appear here.' }}
           onRowClick={view === 'all' ? (a) => navigate(`/members/${a.studentId}`) : undefined}
@@ -56,11 +56,11 @@ export default function Achievements() {
             { header: 'Achievement', cell: (a) => <span className="block max-w-80 whitespace-normal"><span className="block font-medium">{a.title}</span><span className="text-muted-foreground text-xs">{a.issuer}</span></span>, sort: (a) => a.title },
             { header: 'Type', cell: (a) => a.type, sort: (a) => a.type },
             { header: 'Date', cell: (a) => <span className="whitespace-nowrap">{fmtDate(a.date)}</span>, sort: (a) => a.date },
-            ...(staff || view === 'mine' ? [{ header: 'Status', cell: (a: (typeof rows)[number]) => <span><StatusBadge status={a.status} />{a.status === 'Rejected' && <span className="text-muted-foreground mt-1 block text-xs">{a.remark}</span>}</span>, sort: (a: (typeof rows)[number]) => a.status }] : []),
+            ...(staff || view === 'mine' ? [{ header: 'Status', cell: (a: (typeof rows)[number]) => <span><StatusBadge status={a.status} />{(a.status === 'Rejected' || a.status === 'Archived') && <span className="text-muted-foreground mt-1 block text-xs">{a.remark}</span>}</span>, sort: (a: (typeof rows)[number]) => a.status }] : []),
           ]}
           rowActions={
-            staff ? (a) => (a.status === 'Pending' ? <VerifyActions achievement={a} /> : null)
-              : view === 'mine' ? (a) => (a.status === 'Verified' ? null : <RecordActions name={a.title} onEdit={() => openAchievementForm(a.studentId, a)} onDelete={() => removeRecord('achievements', a.id, a.title)} />)
+            staff ? (a) => <VerifyActions achievement={a} />
+              : view === 'mine' ? (a) => (a.status === 'Archived' ? null : a.status === 'Verified' ? <Button size="sm" variant="ghost" asChild><Link to={`/messages?about=${encodeURIComponent(`/members/${a.studentId}#${a.id}`)}`}>Ask for a correction</Link></Button> : <RecordActions name={a.title} onEdit={() => openAchievementForm(a.studentId, a)} onDelete={() => removeRecord('achievements', a.id, a.title)} />)
                 : undefined
           }
         />

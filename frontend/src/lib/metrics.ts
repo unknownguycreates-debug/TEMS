@@ -38,7 +38,7 @@ export const achievementsByType = (rows: Achievement[]) =>
 
 export function yearSummary(db: Database, inYear: InYear) {
   const activities = db.activities.filter((a) => a.status !== 'Returned' && inYear(a.date)).sort((a, b) => a.date.localeCompare(b.date))
-  const achievements = db.achievements.filter((a) => inYear(a.date))
+  const achievements = db.achievements.filter((a) => a.status !== 'Archived' && inYear(a.date))
   const funding = db.funding.filter((f) => inYear(f.deadline))
   const conducted = activities.filter((a) => a.status === 'Completed')
   return {

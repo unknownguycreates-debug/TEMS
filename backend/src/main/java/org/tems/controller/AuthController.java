@@ -47,7 +47,8 @@ class AuthController {
     @PostMapping("/login")
     SessionResponse login(@Valid @RequestBody LoginRequest body, HttpServletResponse response) {
         User user = accounts.checkPassword(body.login(), body.password());
-        if (user == null) throw ApiException.invalid("The email, college ID or password is not right. After 5 wrong passwords, this login waits 15 minutes.");
+        // The same words for a wrong password, a waiting login and a switched-off one, so nobody can find out which it is.
+        if (user == null) throw ApiException.invalid("We could not sign you in. Check your details and try again. If it still does not work, contact the Faculty Advisor.");
         tokens.issue(user, response);
         return new SessionResponse(members.me(user.getId()));
     }

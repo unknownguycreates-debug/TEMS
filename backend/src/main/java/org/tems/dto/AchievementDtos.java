@@ -23,5 +23,7 @@ public final class AchievementDtos {
 
     public record Decision(boolean verified, @NotNull @Size(max = 1000) String remark) {}
 
+    public record Archive(@NotBlank @Size(max = 1000) String reason) {}
+
     private AchievementDtos() {}
 }

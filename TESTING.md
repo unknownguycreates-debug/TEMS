@@ -58,12 +58,12 @@ Do the tests in order, because later ones use records from earlier ones.
 ### 1.5 Wrong passwords
 
 - [ ] Enter a wrong password for `riya@tems.local` 5 times. Then try the right one.
-  **Expect:** you are asked to wait 15 minutes. Other logins still work.
+  **Expect:** the same message each time: "We could not sign you in." The right password does not work either for the next 15 minutes. Other logins still work.
 
 ### 1.6 Switch a login off and on
 
 - [ ] **Advisor:** open Riya's profile and press **Switch login off**. Try to sign in as Riya.
-  **Expect:** Riya cannot sign in. The profile and records are still there.
+  **Expect:** Riya cannot sign in, and the message is the same as for a wrong password, so it does not reveal that the login is off. The profile and records are still there.
 - [ ] **Advisor:** press **Switch login on**. Sign in as Riya after the 15 minute wait from 1.5 is over.
   **Expect:** it works again.
 
@@ -106,13 +106,21 @@ Do the tests in order, because later ones use records from earlier ones.
 - [ ] **Ishita:** press the pencil next to it, change something and press **Save and resubmit**.
 - [ ] **Advisor:** press **Verify**.
   **Expect:** Ishita sees Verified, and Aarav can now see it under **All members**.
+- [ ] **Ishita:** press **Ask for a correction** next to the verified achievement.
+  **Expect:** Messages opens with the achievement attached. Ishita cannot edit or delete it.
+- [ ] **Advisor:** press **Send back** on the verified achievement and write what to correct. **Ishita:** edit and resubmit it. **Advisor:** verify it again.
+  **Expect:** Aarav cannot see it until it is verified again.
+- [ ] **Advisor:** press **Archive** and write a reason. Then press **Restore**.
+  **Expect:** while archived, Aarav cannot see it and it is not counted. Ishita sees it as Archived with the reason. Restoring brings it back.
 
 ### 2.4 File uploads
 
-- [ ] **Ishita:** add another achievement with a file between 20 and 25 MB.
-  **Expect:** it uploads.
-- [ ] Try a file bigger than 25 MB.
-  **Expect:** it is refused.
+- [ ] **Ishita:** start another achievement and attach a Word file, then a PDF bigger than 10 MB.
+  **Expect:** both are refused with the reason. Evidence is PDF, JPG or PNG, up to 10 MB each.
+- [ ] Rename a text file to `test.pdf`, attach it and submit.
+  **Expect:** the backend refuses it, because the content is not a PDF.
+- [ ] Attach a real PDF and submit.
+  **Expect:** it is accepted.
 - [ ] Before verifying it, the **Advisor** opens Ishita's profile and opens the file under that achievement.
   **Expect:** the file opens. Then, as Ishita, delete this test achievement.
 
@@ -139,7 +147,7 @@ Do the tests in order, because later ones use records from earlier ones.
 
 ### 2.7 Budget
 
-- [ ] **Advisor:** on `Workshop A`, press **Add line**. Add a planned amount, then edit it to add the actual amount. Add a second line and delete it.
+- [ ] **Advisor:** on `Workshop A`, press **Add line**. Add a planned amount, then edit it to add the actual amount. Attach a bill to it. Add a second line and delete it.
   **Expect:** the totals follow. **Funding**, then **Activity budgets**, shows the activity.
 - [ ] **Aarav:** open `Workshop A`.
   **Expect:** no budget is visible.
@@ -177,8 +185,8 @@ Do the tests in order, because later ones use records from earlier ones.
   **Expect:** **Apply on the official site** opens the link. No money received or spent is shown.
 - [ ] **Advisor:** open it and press **Mark as applied**, then **Mark approved**.
   **Expect:** Aarav now sees it as Closed.
-- [ ] **Advisor:** press **Record receipt**, then **Add spending**. Delete one spending line, then add it again. Press **Close account**.
-  **Expect:** the used amount is right, and Aarav still sees no money.
+- [ ] **Advisor:** press **Record money received** and attach a payment confirmation if you have one. Press **Add spending** and save it without a file, then attach a bill and save again. Delete one spending line, then add it again. Press **Close account**.
+  **Expect:** spending needs a bill. The used amount is right, the HOD can open the bill, and Aarav still sees no money and no files.
 - [ ] **Advisor:** add a second funding record and press **Mark as applied**, then **Mark rejected**. Delete it from the list.
   **Expect:** it is gone for everyone.
 
@@ -294,6 +302,8 @@ Restart the backend first, so it can add its new tables.
 
 ### 4.1 Private chat
 
+- [ ] **Advisor:** on the dashboard, press **Choose a student to message**, search for Ishita and choose Ishita.
+  **Expect:** the conversation with Ishita opens, also if you have never written to each other. Recent conversations stay listed below the dropdown.
 - [ ] **Aarav:** open **Messages** and send a message with a photo or file.
   **Expect:** the Advisor sees it under **Messages** and can open the file.
 - [ ] **Advisor:** reply while Aarav has the chat open.

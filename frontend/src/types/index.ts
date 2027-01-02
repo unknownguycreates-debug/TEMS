@@ -65,7 +65,8 @@ export interface Achievement extends Entity {
   date: ISODate
   description: string
   evidence: FileRef[]
-  status: 'Pending' | 'Verified' | 'Rejected'
+  /** An archived one was verified by mistake. Only its student and the Faculty Advisor still see it. */
+  status: 'Pending' | 'Verified' | 'Rejected' | 'Archived'
   remark: string
 }
 
@@ -76,6 +77,8 @@ export interface BudgetLine {
   head: string
   planned: number
   actual: number
+  /** Bills and receipts. */
+  files?: FileRef[]
 }
 
 export type Attendance = 'Pending' | 'Present' | 'Absent'
@@ -164,7 +167,9 @@ export interface Funding extends Entity {
   status: FundingStatus
   ownerId: string
   received: number
-  spending: { id: string; date: ISODate; head: string; amount: number }[]
+  /** Proof of the money received, such as a payment confirmation. */
+  files?: FileRef[]
+  spending: { id: string; date: ISODate; head: string; amount: number; files?: FileRef[] }[]
 }
 
 /** A fixed stretch of work, usually two weeks. */

@@ -10,10 +10,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.tems.dao.AuditLogDao;
 import org.tems.dto.FundingDtos.Funding;
+import org.tems.dto.FundingDtos.Received;
 import org.tems.dto.FundingDtos.Save;
 import org.tems.dto.FundingDtos.Spend;
 import org.tems.dto.FundingDtos.Spending;
 import org.tems.exception.ApiException;
+import org.tems.service.FileStore.Owner;
 import org.tems.service.Viewers.Viewer;
 
 /** Money for the branch. Students see what is posted and whether it is open, never the branch's money. */
@@ -25,8 +27,10 @@ public class FundingService {
     private final JdbcClient jdbc;
     private final AuditLogDao audit;
 
+    private final FileStore files;
     private final NotificationService notifications;
-    FundingService(JdbcClient jdbc, AuditLogDao audit, NotificationService notifications) {
+    FundingService(JdbcClient jdbc, AuditLogDao audit, NotificationService notifications, FileStore files) {
+        this.files = files;
         this.notifications = notifications;
         this.jdbc = jdbc;
         this.audit = audit;
@@ -38,6 +42,8 @@ public class FundingService {
         var spending = jdbc.sql("select funding_id, id, date, head, amount from funding_spending order by date, added").query(Row.class).list()
                 .stream().collect(Collectors.groupingBy(Row::fundingId));
         boolean full = viewer.manages();
+        var proof = files.attached(Owner.FUNDING);
+        var receipts = files.attached(Owner.SPENDING);
         return jdbc.sql("select * from funding order by deadline, title")
                 .query((row, n) -> {
                     UUID id = row.getObject("id", UUID.class);
@@ -47,7 +53,9 @@ public class FundingService {
                             row.getString("eligibility"), row.getString("link"), row.getObject("deadline", LocalDate.class),
                             full || status.equals("Open") ? status : "Closed", owner == null ? "" : owner.toString(),
                             full ? row.getBigDecimal("received") : BigDecimal.ZERO,
-                            full ? spending.getOrDefault(id, List.of()).stream().map(s -> new Spending(s.id(), s.date(), s.head(), s.amount())).toList() : List.of());
+                            full ? proof.getOrDefault(id, List.of()) : List.of(),
+                            full ? spending.getOrDefault(id, List.of()).stream()
+                                    .map(s -> new Spending(s.id(), s.date(), s.head(), s.amount(), receipts.getOrDefault(s.id(), List.of()))).toList() : List.of());
                 }).list();
     }
 
@@ -88,18 +96,30 @@ public class FundingService {
         if (next.equals("Applied")) notifications.tellManagers("Funding applied for", held.title(), "/funding/" + id);
     }
 
-    public void received(Viewer viewer, UUID id, BigDecimal amount) {
+    public void received(Viewer viewer, UUID id, Received body) {
         Held held = approved(id);
-        jdbc.sql("update funding set received = ? where id = ?").params(amount, id).update();
+        jdbc.sql("update funding set received = ? where id = ?").params(body.received(), id).update();
+        if (body.files() != null) files.attach(Owner.FUNDING, id, viewer.userId(), body.files());
         audit.add(viewer.userId(), "money received recorded", held.title());
     }
 
     public void spend(Viewer viewer, UUID id, Spend body) {
         Held held = approved(id);
         if (held.received().signum() == 0) throw ApiException.invalid("Record the money received first.");
+        UUID entry = UUID.randomUUID();
         jdbc.sql("insert into funding_spending (id, funding_id, date, head, amount) values (?, ?, ?, ?, ?)")
-                .params(UUID.randomUUID(), id, body.date(), body.head().strip(), body.amount()).update();
+                .params(entry, id, body.date(), body.head().strip(), body.amount()).update();
+        files.attach(Owner.SPENDING, entry, viewer.userId(), body.files());
         audit.add(viewer.userId(), "spending recorded", held.title());
+    }
+
+    /** Adds or replaces the receipts of an entry, also after the account is closed. */
+    public void receipts(Viewer viewer, UUID id, UUID entry, List<UUID> ids) {
+        Held held = find(id);
+        boolean known = jdbc.sql("select exists (select 1 from funding_spending where id = ? and funding_id = ?)").params(entry, id).query(Boolean.class).single();
+        if (!known) throw ApiException.notFound("spending entry");
+        files.attach(Owner.SPENDING, entry, viewer.userId(), ids);
+        audit.add(viewer.userId(), "receipts changed", held.title());
     }
 
     public void removeSpending(Viewer viewer, UUID id, UUID entry) {

@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -61,7 +62,8 @@ public class FileStore {
 
     /** The tables that attach files to a record. */
     public enum Owner {
-        ACHIEVEMENT("achievement_files", "achievement_id"), ACTIVITY("activity_files", "activity_id"),
+        ACHIEVEMENT("achievement_files", "achievement_id", true), FUNDING("funding_files", "funding_id", true),
+        SPENDING("spending_files", "spending_id", true), BUDGET_LINE("budget_line_files", "line_id", true), ACTIVITY("activity_files", "activity_id"),
         EVENT("event_files", "event_id"), EVENT_REPORT("event_report_files", "report_id"),
         TASK("task_proof_files", "task_id"),
         APPLICATION("application_files", "application_id"), RESOURCE("resource_files", "resource_id"),
@@ -69,10 +71,17 @@ public class FileStore {
 
         private final String table;
         private final String column;
+        /** Only a PDF, JPG or PNG of a limited size counts as proof here. */
+        private final boolean proof;
 
         Owner(String table, String column) {
+            this(table, column, false);
+        }
+
+        Owner(String table, String column, boolean proof) {
             this.table = table;
             this.column = column;
+            this.proof = proof;
         }
     }
 
@@ -83,9 +92,23 @@ public class FileStore {
             if (earlier.contains(id)) continue;
             boolean own = jdbc.sql("select exists (select 1 from files where id = ? and uploaded_by = ?)").params(id, by).query(Boolean.class).single();
             if (!own) throw ApiException.invalid("Attach the file again.");
+            if (owner.proof) checkProof(id);
         }
         jdbc.sql("delete from " + owner.table + " where " + owner.column + " = ?").param(recordId).update();
         ids.stream().distinct().forEach(id -> jdbc.sql("insert into " + owner.table + " values (?, ?)").params(recordId, id).update());
+    }
+
+    private static final long MAX_PROOF = 10 * 1024 * 1024;
+    private static final Map<String, String> PROOF_ENDINGS = Map.of(PDF, "pdf", "image/jpeg", "jpe?g", "image/png", "png");
+
+    /** The type comes from the content, so a renamed file is refused too. Files attached before this rule stay. */
+    private void checkProof(UUID id) {
+        var file = jdbc.sql("select id, name, size, type from files where id = ?").param(id).query(FileResponse.class).single();
+        String ending = PROOF_ENDINGS.get(file.type());
+        if (ending == null || !file.name().toLowerCase(Locale.ROOT).matches("(?s).*\\." + ending)) {
+            throw ApiException.invalid(file.name() + " is not a PDF, JPG or PNG file.");
+        }
+        if (file.size() > MAX_PROOF) throw ApiException.invalid(file.name() + " is larger than 10 MB.");
     }
 
     /** The files of every record of one kind. */
@@ -116,7 +139,10 @@ public class FileStore {
                     or exists (select 1 from event_files x join events e on e.id = x.event_id
                                where x.file_id = f.id and (:manages or (e.status = 'Open' and exists
                                    (select 1 from event_team t where t.event_id = e.id and t.student_id = :student))))
-                    or (:manages and exists (select 1 from event_report_files r where r.file_id = f.id)))
+                    or (:manages and (exists (select 1 from event_report_files r where r.file_id = f.id)
+                        or exists (select 1 from funding_files r where r.file_id = f.id)
+                        or exists (select 1 from spending_files r where r.file_id = f.id)
+                        or exists (select 1 from budget_line_files r where r.file_id = f.id))))
                 """)
                 .param("id", id).param("user", viewer.userId()).param("manages", viewer.manages()).param("advisor", viewer.advisor())
                 .param("student", viewer.studentId() == null ? NOBODY : viewer.studentId())
@@ -160,6 +186,9 @@ public class FileStore {
                     and not exists (select 1 from application_files a where a.file_id = f.id)
                     and not exists (select 1 from resource_files a where a.file_id = f.id)
                     and not exists (select 1 from message_files a where a.file_id = f.id)
+                    and not exists (select 1 from funding_files a where a.file_id = f.id)
+                    and not exists (select 1 from spending_files a where a.file_id = f.id)
+                    and not exists (select 1 from budget_line_files a where a.file_id = f.id)
                 """).param(OffsetDateTime.now(clock).minusDays(1)).query(UUID.class).list().forEach(this::delete);
     }
 

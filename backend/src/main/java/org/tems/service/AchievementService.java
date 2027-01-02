@@ -72,15 +72,29 @@ public class AchievementService {
         audit.add(viewer.userId(), "achievement deleted", held.title());
     }
 
+    /**
+     * Verifies a waiting achievement or sends it back. A verified one can be sent back too, so that the student corrects a mistake
+     * and it is checked again. Verifying an archived one brings it back.
+     */
     public void decide(Viewer viewer, UUID id, Decision decision) {
         Held held = find(id);
-        if (!held.status().equals("Pending")) throw ApiException.invalid("This achievement was already decided.");
+        boolean allowed = held.status().equals("Pending") || held.status().equals(decision.verified() ? "Archived" : "Verified");
+        if (!allowed) throw ApiException.invalid("This achievement was already decided.");
         if (!decision.verified() && decision.remark().isBlank()) throw ApiException.invalid("Say what is missing.");
         jdbc.sql("update achievements set status = ?, remark = ? where id = ?")
                 .params(decision.verified() ? "Verified" : "Rejected", decision.remark().strip(), id).update();
-        audit.add(viewer.userId(), decision.verified() ? "achievement verified" : "achievement sent back", held.title());
+        audit.add(viewer.userId(), (held.status().equals("Pending") ? "" : held.status().toLowerCase() + " ") + (decision.verified() ? "achievement verified" : "achievement sent back"), held.title());
         notifications.tellStudent(held.studentId(), decision.verified() ? "Achievement verified" : "Achievement needs changes",
                 decision.remark().isBlank() ? held.title() : held.title() + ". " + decision.remark().strip(), "/achievements");
+    }
+
+    /** Takes a wrong or repeated achievement off the profile and out of the counts. The record and the reason stay. */
+    public void archive(Viewer viewer, UUID id, String reason) {
+        Held held = find(id);
+        if (!held.status().equals("Verified")) throw ApiException.invalid("Only a verified achievement can be archived.");
+        jdbc.sql("update achievements set status = 'Archived', remark = ? where id = ?").params(reason, id).update();
+        audit.add(viewer.userId(), "achievement archived", held.title());
+        notifications.tellStudent(held.studentId(), "Achievement archived", held.title() + ". " + reason, "/achievements");
     }
 
     private void toCheck(Viewer viewer, String title) {
@@ -92,11 +106,12 @@ public class AchievementService {
                 .orElseThrow(() -> ApiException.notFound("achievement"));
     }
 
-    /** The student's own achievement, which is not verified yet. */
+    /** The student's own achievement, which is not verified or archived. */
     private Held own(Viewer viewer, UUID id) {
         Held held = find(id);
         if (!held.studentId().equals(viewer.studentId())) throw ApiException.forbidden("This is not your achievement.");
-        if (held.status().equals("Verified")) throw ApiException.invalid("A verified achievement cannot be changed.");
+        if (held.status().equals("Verified")) throw ApiException.invalid("A verified achievement cannot be changed. Ask the Faculty Advisor to correct it.");
+        if (held.status().equals("Archived")) throw ApiException.invalid("An archived achievement cannot be changed.");
         return held;
     }
 }

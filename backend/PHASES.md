@@ -51,7 +51,8 @@ A phase is finished when its tests pass, its screens work in a browser for each 
 - [x] Profile photos, made smaller before saving
 - [x] File uploads up to 25 MB, opened only by people who may see the record
 - [x] Positions, their holders and earlier holders
-- [x] Achievements: a student adds one, the Faculty Advisor verifies or rejects it
+- [x] Achievements: a student adds one with a PDF, JPG or PNG of up to 10 MB, the Faculty Advisor verifies or rejects it. A verified one can be sent back for a correction or archived, never deleted
+- [x] Bills and receipts on spending, money received and activity budgets, open only to the Faculty Advisor and HOD
 - [x] Activities: a student proposes, the Faculty Advisor approves or sends back with a reason, members register and give feedback
 - [x] Activity budgets and reports
 - [x] Academic calendar

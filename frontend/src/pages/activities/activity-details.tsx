@@ -157,6 +157,7 @@ function Budget({ a }: { a: Activity }) {
           { header: 'Spent on', cell: (b) => <span className="font-medium">{b.head}</span> },
           { header: 'Planned', cell: (b) => inr(b.planned), sort: (b) => b.planned, align: 'right' },
           { header: 'Actual', cell: (b) => (b.actual ? <span className={b.actual > b.planned ? 'text-destructive font-medium' : ''}>{inr(b.actual)}</span> : <span className="text-muted-foreground">Not spent</span>), sort: (b) => b.actual, align: 'right' },
+          { header: 'Receipts', cell: (b) => (b.files?.length ? <AttachedFiles files={b.files} className="max-w-64" /> : <span className="text-muted-foreground">None</span>) },
         ]}
         rowActions={(b) => <RecordActions name={b.head} onEdit={() => openBudgetForm(a, b.id)} onDelete={() => (BACKEND ? void act('DELETE', `/activities/${a.id}/budget/${b.id}`, `Deleted "${b.head}"`) : (patch(a.id, { budget: a.budget.filter((x) => x.id !== b.id) }), toast.success(`Deleted "${b.head}"`)))} />}
       />

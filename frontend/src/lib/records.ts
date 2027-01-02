@@ -75,6 +75,11 @@ export async function saveAchievement(v: Record<string, unknown>, id?: string) {
   await change(id ? 'PUT' : 'POST', id ? `/achievements/${id}` : '/achievements', { ...v, evidence: await upload(v.evidence as FileRef[]) })
 }
 
+/** Money in or out, a receipt or a budget line: the form with its files uploaded. */
+export async function saveWithFiles(method: 'POST' | 'PUT', path: string, v: Record<string, unknown>) {
+  await change(method, path, { ...v, files: await upload((v.files as FileRef[]) ?? []) })
+}
+
 export async function saveProof(id: string, files: FileRef[], link: string, note: string) {
   await change('PUT', `/tasks/${id}/proof`, { files: await upload(files), link, note })
 }

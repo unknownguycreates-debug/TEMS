@@ -16,7 +16,7 @@ import java.util.UUID;
 public final class ActivityDtos {
     public record Participant(UUID studentId, String attendance) {}
 
-    public record BudgetLine(UUID id, String head, BigDecimal planned, BigDecimal actual) {}
+    public record BudgetLine(UUID id, String head, BigDecimal planned, BigDecimal actual, List<FileResponse> files) {}
 
     public record Feedback(UUID studentId, int rating, String comment) {}
 
@@ -46,7 +46,8 @@ public final class ActivityDtos {
     public record Line(
             @NotBlank @Size(max = 200) String head,
             @NotNull @DecimalMin("0") @Digits(integer = 10, fraction = 2) BigDecimal planned,
-            @NotNull @DecimalMin("0") @Digits(integer = 10, fraction = 2) BigDecimal actual) {}
+            @NotNull @DecimalMin("0") @Digits(integer = 10, fraction = 2) BigDecimal actual,
+            @Size(max = 10) List<@NotNull UUID> files) {}
 
     public record Report(@NotBlank @Size(max = 8000) String report, @NotNull @Size(max = 20) List<UUID> files) {}
 

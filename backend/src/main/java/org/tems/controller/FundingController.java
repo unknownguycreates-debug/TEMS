@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.tems.dto.FundingDtos.Funding;
+import org.tems.dto.FundingDtos.Receipts;
 import org.tems.dto.FundingDtos.Received;
 import org.tems.dto.FundingDtos.Save;
 import org.tems.dto.FundingDtos.Spend;
@@ -72,7 +73,7 @@ class FundingController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasRole('MANAGER')")
     void received(@AuthenticationPrincipal String userId, @PathVariable UUID id, @Valid @RequestBody Received body) {
-        records.received(viewers.of(userId), id, body.received());
+        records.received(viewers.of(userId), id, body);
     }
 
     @PostMapping("/{id}/spending")
@@ -80,6 +81,13 @@ class FundingController {
     @PreAuthorize("hasRole('MANAGER')")
     void spend(@AuthenticationPrincipal String userId, @PathVariable UUID id, @Valid @RequestBody Spend body) {
         records.spend(viewers.of(userId), id, body);
+    }
+
+    @PutMapping("/{id}/spending/{entry}/files")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('MANAGER')")
+    void receipts(@AuthenticationPrincipal String userId, @PathVariable UUID id, @PathVariable UUID entry, @Valid @RequestBody Receipts body) {
+        records.receipts(viewers.of(userId), id, entry, body.files());
     }
 
     @DeleteMapping("/{id}/spending/{entry}")

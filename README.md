@@ -164,8 +164,8 @@ Do the flows in order, because later ones use records from earlier ones.
 
 ### Flow 3: Verify an achievement
 
-1. **Ishita:** open **Achievements**, press **Add achievement**, attach any file as evidence and submit it.
-2. **Advisor:** open **Achievements** and press **Verify**. You can also press **Send back** and write what is missing.
+1. **Ishita:** open **Achievements**, press **Add achievement**, attach a PDF, JPG or PNG of up to 10 MB as evidence and submit it.
+2. **Advisor:** open **Achievements** and press **Verify**. You can also press **Send back** and write what is missing. A verified one can still be sent back for a correction, or archived with a reason.
 
 **It works if** Ishita sees it as Verified.
 
@@ -297,7 +297,7 @@ Opportunities stay hidden until the Faculty Advisor verifies them. Every member 
 
 ## Funding
 
-The Faculty Advisor posts a grant or sponsor with its deadline, eligibility and the link to apply. Students are notified, and apply on that site. Money received, spending and activity budgets are visible to the Faculty Advisor only.
+The Faculty Advisor posts a grant or sponsor with its deadline, eligibility and the link to apply. Students are notified, and apply on that site. Every spending entry needs a bill or receipt. Money received, spending, activity budgets and their receipts are visible to the Faculty Advisor only.
 
 ## Folder structure
 

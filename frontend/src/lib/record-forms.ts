@@ -4,7 +4,7 @@ import { openEmail } from '@/components/common/email-dialog'
 import { upcomingEvents } from '@/lib/calendar-email'
 import { saveMember, saveOwnDetails, savePosition } from '@/lib/account'
 import { BACKEND } from '@/lib/api'
-import { change, saveAchievement, saveActivity, saveDate, saveReport } from '@/lib/records'
+import { change, saveAchievement, saveActivity, saveDate, saveReport, saveWithFiles } from '@/lib/records'
 import { ACADEMIC_KINDS, ACHIEVEMENT_TYPES, ACTIVITY_CATEGORIES, DEPARTMENTS, FUNDING_TYPES } from '@/lib/constants'
 import { fmtDate, fromToday, today } from '@/lib/dates'
 import { uid } from '@/lib/format'
@@ -109,7 +109,7 @@ export function openAchievementForm(studentId: string, a?: Achievement) {
       { name: 'date', label: 'Date', type: 'date', half: true },
       { name: 'issuer', label: 'Organiser, publisher or issuer' },
       { name: 'description', label: 'Details', type: 'textarea', optional: true },
-      { name: 'evidence', label: 'Evidence', type: 'files' },
+      { name: 'evidence', label: 'Evidence', type: 'files', proof: true },
     ],
     send: BACKEND ? (v) => saveAchievement(v, a?.id) : undefined,
     onSubmit: (v) => {
@@ -174,11 +174,12 @@ export function openBudgetForm(a: Activity, lineId?: string) {
       { name: 'head', label: 'Spent on' },
       { name: 'planned', label: 'Planned in rupees', type: 'number', half: true },
       { name: 'actual', label: 'Actual in rupees', type: 'number', half: true, optional: true },
+      { name: 'files', label: 'Bills and receipts', type: 'files', proof: true, optional: true },
     ],
-    send: BACKEND ? ({ head, planned, actual }) => change(line ? 'PUT' : 'POST', `/activities/${a.id}/budget${line ? `/${line.id}` : ''}`, { head, planned, actual }) : undefined,
-    onSubmit: ({ head, planned, actual }) => {
+    send: BACKEND ? ({ head, planned, actual, files }) => saveWithFiles(line ? 'PUT' : 'POST', `/activities/${a.id}/budget${line ? `/${line.id}` : ''}`, { head, planned, actual, files }) : undefined,
+    onSubmit: ({ head, planned, actual, files }) => {
       if (BACKEND) return void toast.success('Budget updated')
-      const next = { head, planned, actual }
+      const next = { head, planned, actual, files }
       store.update('activities', a.id, (x) => ({ budget: line ? x.budget.map((b) => (b.id === line.id ? { ...b, ...next } : b)) : [...x.budget, { ...next, id: uid('b') }] }))
       toast.success('Budget updated')
     },
@@ -290,16 +291,25 @@ export function openFundingForm(f?: Funding) {
 
 export const openReceiptForm = (f: Funding) =>
   openForm({
-    title: 'Record money received', submitLabel: 'Save', values: { received: f.received || f.amount },
-    fields: [{ name: 'received', label: 'Amount received in rupees', type: 'number' }],
-    send: BACKEND ? ({ received }) => change('PUT', `/funding/${f.id}/received`, { received }) : undefined,
-    onSubmit: ({ received }) => (BACKEND || store.update('funding', f.id, { received }), toast.success('Receipt recorded')),
+    title: 'Record money received', submitLabel: 'Save', values: { received: f.received || f.amount, files: f.files },
+    fields: [{ name: 'received', label: 'Amount received in rupees', type: 'number' }, { name: 'files', label: 'Payment confirmation', type: 'files', proof: true, optional: true }],
+    send: BACKEND ? ({ received, files }) => saveWithFiles('PUT', `/funding/${f.id}/received`, { received, files }) : undefined,
+    onSubmit: ({ received, files }) => (BACKEND || store.update('funding', f.id, { received, files }), toast.success('Money received is saved')),
   })
 
 export const openSpendingForm = (f: Funding) =>
   openForm({
     title: `Spending from ${f.title}`, submitLabel: 'Add entry', values: { date: today() },
-    fields: [{ name: 'head', label: 'Spent on' }, { name: 'amount', label: 'Amount in rupees', type: 'number', half: true }, { name: 'date', label: 'Date', type: 'date', half: true }],
-    send: BACKEND ? ({ head, amount, date }) => change('POST', `/funding/${f.id}/spending`, { head, amount, date }) : undefined,
-    onSubmit: ({ head, amount, date }) => (BACKEND || store.update('funding', f.id, (x) => ({ spending: [...x.spending, { id: uid('z'), head, amount, date }] })), toast.success('Spending recorded')),
+    fields: [{ name: 'head', label: 'Spent on' }, { name: 'amount', label: 'Amount in rupees', type: 'number', half: true }, { name: 'date', label: 'Date', type: 'date', half: true }, { name: 'files', label: 'Bill or receipt', type: 'files', proof: true }],
+    send: BACKEND ? ({ head, amount, date, files }) => saveWithFiles('POST', `/funding/${f.id}/spending`, { head, amount, date, files }) : undefined,
+    onSubmit: ({ head, amount, date, files }) => (BACKEND || store.update('funding', f.id, (x) => ({ spending: [...x.spending, { id: uid('z'), head, amount, date, files }] })), toast.success('Spending recorded')),
+  })
+
+/** Adds or replaces the receipts of an entry, also after the account is closed. */
+export const openReceiptFilesForm = (f: Funding, entry: Funding['spending'][number]) =>
+  openForm({
+    title: `Receipts for ${entry.head}`, submitLabel: 'Save receipts', values: { files: entry.files },
+    fields: [{ name: 'files', label: 'Bills and receipts', type: 'files', proof: true }],
+    send: BACKEND ? ({ files }) => saveWithFiles('PUT', `/funding/${f.id}/spending/${entry.id}/files`, { files }) : undefined,
+    onSubmit: ({ files }) => (BACKEND || store.update('funding', f.id, (x) => ({ spending: x.spending.map((s) => (s.id === entry.id ? { ...s, files } : s)) })), toast.success('Receipts saved')),
   })

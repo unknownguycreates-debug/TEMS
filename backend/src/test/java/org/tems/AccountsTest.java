@@ -68,6 +68,7 @@ class AccountsTest {
     @LocalServerPort int port;
     @Autowired JdbcClient jdbc;
     @Autowired TestClock clock;
+    @Autowired org.tems.service.FileStore files;
 
     @BeforeEach
     void realTime() {
@@ -329,7 +330,10 @@ class AccountsTest {
         var path = "/api/students/" + member.id() + "/active";
         assertThat(advisor().put(path, Map.of("active", false)).body().path("account").asString()).isEqualTo("OFF");
         assertThat(browser.get("/api/people").status()).isEqualTo(401);
-        assertThat(browser.login(member.email(), "a good password").status()).isEqualTo(400);
+        var off = browser.login(member.email(), "a good password");
+        assertThat(off.status()).isEqualTo(400);
+        assertThat(off.error()).as("does not tell that it is off, or talk about waiting").isEqualTo(browser.login("nobody@tems.local", "a good password").error())
+                .doesNotContain("15 minutes");
         advisor().put(path, Map.of("active", true));
         assertThat(browser.login(member.email(), "a good password").status()).isEqualTo(200);
     }
@@ -452,6 +456,59 @@ class AccountsTest {
         assertThat(owner.delete("/api/achievements/" + id).status()).isEqualTo(400);
     }
 
+    @Test
+    void acceptsOnlyPdfJpgAndPngAsEvidence() {
+        var owner = newStudent();
+        String page = owner.file("page.pdf", "<html>not a pdf</html>");
+        var refused = owner.post("/api/achievements", achievement("Renamed", page));
+        assertThat(refused.status()).isEqualTo(400);
+        assertThat(refused.error()).isEqualTo("page.pdf is not a PDF, JPG or PNG file.");
+        assertThat(owner.post("/api/achievements", achievement("Wrong ending", owner.file("run.exe", "%PDF-1.4 x"))).status()).isEqualTo(400);
+        assertThat(record(owner, "/api/achievements", "Renamed")).isNull();
+
+        String big = owner.file("big.PDF", "%PDF-1.4 " + "x".repeat(10 * 1024 * 1024));
+        assertThat(owner.post("/api/achievements", achievement("Big", big)).error()).contains("larger than 10 MB");
+
+        // Evidence from before this rule does not stop a correction.
+        assertThat(owner.post("/api/achievements", achievement("Old", owner.file("old.PDF", "%PDF-1.4 old"))).status()).isEqualTo(204);
+        var old = record(owner, "/api/achievements", "Old");
+        String kept = old.path("evidence").get(0).path("id").asString();
+        jdbc.sql("update files set name = 'old.docx', type = 'application/octet-stream' where id = ?::uuid").param(kept).update();
+        assertThat(owner.put("/api/achievements/" + old.path("id").asString(), achievement("Old", kept)).status()).isEqualTo(204);
+    }
+
+    @Test
+    void letsOnlyTheAdvisorReopenOrArchiveAVerifiedAchievement() {
+        var owner = newStudent();
+        var other = newStudent();
+        var advisor = advisor();
+        String file = owner.file("proof.pdf", "%PDF-1.4 proof");
+        owner.post("/api/achievements", achievement("Twice", file));
+        String path = "/api/achievements/" + record(owner, "/api/achievements", "Twice").path("id").asString();
+        var verify = Map.of("verified", true, "remark", "");
+        assertThat(advisor.put(path + "/archive", Map.of("reason", "Repeated")).status()).as("not verified yet").isEqualTo(400);
+        advisor.put(path + "/decision", verify);
+        assertThat(advisor.put(path + "/decision", verify).status()).as("already verified").isEqualTo(400);
+
+        assertThat(owner.put(path + "/archive", Map.of("reason", "Mine")).status()).isEqualTo(403);
+        assertThat(advisor.put(path + "/decision", Map.of("verified", false, "remark", "")).status()).as("no reason").isEqualTo(400);
+        assertThat(advisor.put(path + "/decision", Map.of("verified", false, "remark", "Wrong date")).status()).isEqualTo(204);
+        assertThat(record(other, "/api/achievements", "Twice")).isNull();
+        assertThat(owner.put(path, achievement("Twice", file)).status()).isEqualTo(204);
+        advisor.put(path + "/decision", verify);
+
+        assertThat(advisor.put(path + "/archive", Map.of("reason", " ")).status()).isEqualTo(400);
+        assertThat(advisor.put(path + "/archive", Map.of("reason", "Repeated")).status()).isEqualTo(204);
+        assertThat(record(other, "/api/achievements", "Twice")).isNull();
+        assertThat(record(owner, "/api/achievements", "Twice").path("remark").asString()).isEqualTo("Repeated");
+        assertThat(owner.put(path, achievement("Twice", file)).status()).isEqualTo(400);
+        assertThat(owner.delete(path).status()).isEqualTo(400);
+        assertThat(jdbc.sql("select count(*) from audit_log where action = 'achievement archived' and subject = 'Twice'").query(Long.class).single()).isEqualTo(1);
+
+        assertThat(advisor.put(path + "/decision", verify).status()).as("restored").isEqualTo(204);
+        assertThat(record(other, "/api/achievements", "Twice")).isNotNull();
+    }
+
     private static Map<String, Object> activity(String title, int seats, String date) {
         return Map.of("title", title, "category", "Workshop", "description", "About it", "date", date, "time", "10:00", "venue", "", "seats", seats, "conductedBy", List.of());
     }
@@ -484,6 +541,11 @@ class AccountsTest {
         assertThat(advisor.post(path + "/budget", line).status()).isEqualTo(204);
         assertThat(record(advisor, "/api/activities", "Robot day").path("budget")).hasSize(1);
         assertThat(record(other, "/api/activities", "Robot day").path("budget")).isEmpty();
+        String lineId = record(advisor, "/api/activities", "Robot day").path("budget").get(0).path("id").asString();
+        String slip = advisor.file("slip.pdf", "%PDF-1.4 slip");
+        assertThat(advisor.put(path + "/budget/" + lineId, Map.of("head", "Snacks", "planned", 500, "actual", 450, "files", List.of(slip))).status()).isEqualTo(204);
+        assertThat(record(advisor, "/api/activities", "Robot day").path("budget").get(0).path("files")).hasSize(1);
+        assertThat(other.download("/api/files/" + slip)).isEmpty();
 
         var rating = Map.of("rating", 5, "comment", "Good");
         assertThat(advisor.put(path + "/complete", null).status()).isEqualTo(204);
@@ -533,16 +595,39 @@ class AccountsTest {
         assertThat(advisor.put(path + "/received", Map.of("received", 9000)).status()).isEqualTo(400);
         advisor.put(path + "/status", Map.of("status", "Applied"));
         advisor.put(path + "/status", Map.of("status", "Approved"));
-        var spend = Map.of("head", "Tickets", "amount", 100, "date", "2026-01-01");
+        var spend = new HashMap<String, Object>(Map.of("head", "Tickets", "amount", 100, "date", "2026-01-01"));
+        assertThat(advisor.post(path + "/spending", spend).status()).as("no receipt").isEqualTo(400);
+        String bill = advisor.file("bill.pdf", "%PDF-1.4 bill");
+        spend.put("files", List.of(bill));
         assertThat(advisor.post(path + "/spending", spend).status()).as("nothing received").isEqualTo(400);
-        assertThat(advisor.put(path + "/received", Map.of("received", 9000)).status()).isEqualTo(204);
+        String letter = advisor.file("letter.pdf", "%PDF-1.4 letter");
+        assertThat(advisor.put(path + "/received", Map.of("received", 9000, "files", List.of(letter))).status()).isEqualTo(204);
         assertThat(advisor.post(path + "/spending", spend).status()).isEqualTo(204);
 
         var seen = record(student, "/api/funding", "Travel grant");
         assertThat(seen.path("status").asString()).isEqualTo("Closed");
         assertThat(seen.path("received").asInt()).isZero();
         assertThat(seen.path("spending")).isEmpty();
-        assertThat(record(advisor, "/api/funding", "Travel grant").path("spending")).hasSize(1);
+        assertThat(seen.path("files")).isEmpty();
+        var full = record(signedIn("hod@tems.local", PASSWORD), "/api/funding", "Travel grant");
+        assertThat(full.path("files").get(0).path("name").asString()).isEqualTo("letter.pdf");
+        assertThat(full.path("spending")).hasSize(1);
+        assertThat(full.path("spending").get(0).path("files")).hasSize(1);
+        assertThat(student.download("/api/files/" + bill)).isEmpty();
+        assertThat(student.download("/api/files/" + letter)).isEmpty();
+        assertThat(signedIn("hod@tems.local", PASSWORD).download("/api/files/" + bill)).isNotEmpty();
+
+        // A receipt can be added after the account is closed, and the cleanup of unused uploads leaves it alone.
+        advisor.put(path + "/status", Map.of("status", "Closed"));
+        String entry = path + "/spending/" + full.path("spending").get(0).path("id").asString() + "/files";
+        String late = advisor.file("late.pdf", "%PDF-1.4 late");
+        assertThat(student.put(entry, Map.of("files", List.of(late))).status()).isEqualTo(403);
+        assertThat(advisor.put(entry, Map.of("files", List.of(bill, late))).status()).isEqualTo(204);
+        assertThat(advisor.put(entry, Map.of("files", List.of(advisor.file("run.pdf", "MZ program")))).status()).isEqualTo(400);
+        jdbc.sql("update files set created_at = created_at - interval '3 days' where id in (?::uuid, ?::uuid)").params(late, letter).update();
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(files, "removeLeftovers");
+        assertThat(advisor.download("/api/files/" + late)).isNotEmpty();
+        assertThat(advisor.download("/api/files/" + letter)).isNotEmpty();
         funding.put("link", "javascript:alert(1)");
         assertThat(advisor.put(path, funding).status()).isEqualTo(400);
     }

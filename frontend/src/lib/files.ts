@@ -5,6 +5,8 @@ import type { FileRef } from '@/types'
 
 const RECORD_LIMIT_MB = 25
 export const CHAT_LIMIT_MB = 10
+/** What counts as proof: achievement evidence, bills and receipts. The backend checks the same. */
+export const PROOF = { limitMb: 10, accept: '.pdf,.jpg,.jpeg,.png', ending: /\.(pdf|jpe?g|png)$/i, hint: 'PDF, JPG or PNG, up to 10 MB each' }
 /** Only these open in a tab. Anything else is downloaded, so an uploaded web page can never run inside the portal. */
 const VIEWABLE = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'image/gif']
 
@@ -38,10 +40,11 @@ async function saveFile(file: File): Promise<FileRef> {
 }
 
 /** Saves what fits the limit for each file, and says which files were left out. */
-export async function saveFiles(list: Iterable<File>, limitMb = RECORD_LIMIT_MB) {
+export async function saveFiles(list: Iterable<File>, limitMb = RECORD_LIMIT_MB, ending?: RegExp) {
   const saved: FileRef[] = []
   for (const file of list) {
-    if (file.size > limitMb * 1024 * 1024) toast.error(`${file.name} is larger than ${limitMb} MB, so it was not added.`)
+    if (ending && !ending.test(file.name)) toast.error(`${file.name} was not added. Only PDF, JPG and PNG files are accepted.`)
+    else if (file.size > limitMb * 1024 * 1024) toast.error(`${file.name} is larger than ${limitMb} MB, so it was not added.`)
     else await saveFile(file).then((ref) => saved.push(ref), () => toast.error(`This browser could not store ${file.name}.`))
   }
   return saved

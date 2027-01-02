@@ -68,6 +68,7 @@ public class ActivityService {
         var money = group(jdbc.sql("select activity_id, id, head, planned, actual from budget_lines order by added").query(Money.class).list(), Money::activityId);
         var said = group(jdbc.sql("select activity_id, student_id, rating, comment from activity_feedback").query(Said.class).list(), Said::activityId);
         var attached = files.attached(Owner.ACTIVITY);
+        var bills = files.attached(Owner.BUDGET_LINE);
         return jdbc.sql("select * from activities order by date, time")
                 .query((row, n) -> {
                     UUID id = row.getObject("id", UUID.class);
@@ -80,7 +81,7 @@ public class ActivityService {
                             proposer == null ? "" : proposer.toString(), full ? row.getString("remark") : "",
                             conductors.getOrDefault(id, List.of()).stream().map(Member::studentId).toList(),
                             joined.getOrDefault(id, List.of()).stream().map(j -> new Participant(j.studentId(), j.attendance())).toList(),
-                            viewer.manages() ? money.getOrDefault(id, List.of()).stream().map(m -> new BudgetLine(m.id(), m.head(), m.planned(), m.actual())).toList() : List.of(),
+                            viewer.manages() ? money.getOrDefault(id, List.of()).stream().map(m -> new BudgetLine(m.id(), m.head(), m.planned(), m.actual(), bills.getOrDefault(m.id(), List.of()))).toList() : List.of(),
                             row.getString("report"), attached.getOrDefault(id, List.of()),
                             said.getOrDefault(id, List.of()).stream().filter(f -> viewer.manages() || f.studentId().equals(viewer.studentId()))
                                     .map(f -> new Feedback(f.studentId(), f.rating(), f.comment())).toList(),
@@ -211,13 +212,15 @@ public class ActivityService {
     /** Adds a budget line, or changes it when lineId is given. */
     public void budget(Viewer viewer, UUID id, UUID lineId, Line line) {
         Held held = find(id);
+        UUID saved = lineId == null ? UUID.randomUUID() : lineId;
         if (lineId == null) {
             jdbc.sql("insert into budget_lines (id, activity_id, head, planned, actual) values (?, ?, ?, ?, ?)")
-                    .params(UUID.randomUUID(), id, line.head().strip(), line.planned(), line.actual()).update();
+                    .params(saved, id, line.head().strip(), line.planned(), line.actual()).update();
         } else if (jdbc.sql("update budget_lines set head = ?, planned = ?, actual = ? where id = ? and activity_id = ?")
                 .params(line.head().strip(), line.planned(), line.actual(), lineId, id).update() == 0) {
             throw ApiException.notFound("budget line");
         }
+        if (line.files() != null) files.attach(Owner.BUDGET_LINE, saved, viewer.userId(), line.files());
         audit.add(viewer.userId(), "budget changed", held.title());
     }
 

@@ -2,18 +2,19 @@ import { FileText, Upload, X } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { openFile, saveFiles } from '@/lib/files'
+import { openFile, PROOF, saveFiles } from '@/lib/files'
 import { fileSize } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { FileRef } from '@/types'
 
-/** Demo upload. Files are kept in this browser and never leave it. */
-export function FileUpload({ files, onChange, id, hint = 'PDF, image or document' }: { files: FileRef[]; onChange: (files: FileRef[]) => void; id?: string; hint?: string }) {
+/** Keeps the files in this browser. With the backend, they are sent when the form is saved. Proof is a PDF, JPG or PNG only. */
+export function FileUpload({ files, onChange, id, proof, hint = proof ? PROOF.hint : 'PDF, image or document' }: { files: FileRef[]; onChange: (files: FileRef[]) => void; id?: string; hint?: string; proof?: boolean }) {
   const auto = useId()
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
   const take = async (list: FileList | null) => {
-    const saved = await saveFiles(Array.from(list ?? []))
+    const added = Array.from(list ?? [])
+    const saved = await (proof ? saveFiles(added, PROOF.limitMb, PROOF.ending) : saveFiles(added))
     if (saved.length) onChange([...files, ...saved])
   }
   return (
@@ -27,7 +28,7 @@ export function FileUpload({ files, onChange, id, hint = 'PDF, image or document
       >
         <Upload className="text-muted-foreground size-4 shrink-0" aria-hidden />
         <span><span className="text-primary font-medium">Choose files</span> or drop them here<span className="text-muted-foreground block text-xs">{hint}</span></span>
-        <input ref={input} id={id ?? auto} type="file" multiple className="sr-only" onChange={(e) => take(e.target.files).finally(() => input.current && (input.current.value = ''))} />
+        <input ref={input} id={id ?? auto} type="file" multiple accept={proof ? PROOF.accept : undefined} className="sr-only" onChange={(e) => take(e.target.files).finally(() => input.current && (input.current.value = ''))} />
       </label>
       <AttachedFiles files={files} onRemove={(i) => onChange(files.filter((_, k) => k !== i))} className="mt-2" />
     </div>
